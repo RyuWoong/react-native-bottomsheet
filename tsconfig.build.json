@@ -1,0 +1,11 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "lib/typescript",
+    "declaration": true,
+    "emitDeclarationOnly": true,
+    "types": ["react"]
+  },
+  "include": ["src"]
+}

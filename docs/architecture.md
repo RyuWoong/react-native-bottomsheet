@@ -68,4 +68,15 @@ BottomSheetProvider (전역 기능 또는 공통 설정 사용 시)
 | 키보드 | 우선 React Native Keyboard API 사용 |
 | 상태 관리 | 자체 Store + useSyncExternalStore |
 
-버전 범위와 패키지별 의존성 선언 방식은 초기화 전에 호환성을 확인하고 결정한다. Keyboard Controller는 기본 의존성에 포함하지 않는다.
+개발용 패키지 `@ryuwoong/react-native-bottomsheet`는 비공개로 설정한다. Keyboard Controller는 기본 의존성에 포함하지 않는다.
+
+### 초기 검증 조합
+
+| 패키지 | 설치 버전 |
+| --- | --- |
+| Expo (예제 앱) | 58.1.5 |
+| React / React Native | 19.3.0 / 0.88.2 |
+| Reanimated / Worklets | 4.7.1 / 0.13.3 |
+| Gesture Handler / Safe Area Context | 3.3.0 / 5.11.1 |
+
+라이브러리의 React와 네이티브 모듈은 앱에서 제공하는 peer dependency로 선언한다. 루트에서는 개발용으로, 예제 앱에서는 실행 의존성으로 설치한다. Expo는 예제 앱에만 둔다. 호환 범위는 [package.json](../package.json), 실제 설치 버전은 [잠금 파일](../pnpm-lock.yaml)을 기준으로 한다.

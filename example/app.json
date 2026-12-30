@@ -1,0 +1,8 @@
+{
+  "expo": {
+    "name": "Bottom Sheet Example",
+    "slug": "bottomsheet-example",
+    "version": "0.0.0",
+    "platforms": ["ios", "android"]
+  }
+}

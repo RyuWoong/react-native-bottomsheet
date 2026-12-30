@@ -1,0 +1,7 @@
+node_modules
+lib
+example/.expo
+example/android
+example/ios
+example/dist
+pnpm-lock.yaml

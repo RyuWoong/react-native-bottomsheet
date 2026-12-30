@@ -2,7 +2,7 @@
 
 [요구사항](requirements.md) · [아키텍처](architecture.md) · [동작 정책](behavior.md) · [로드맵](roadmap.md)
 
-구현 전 사용 계약을 기록한다. 패키지 이름이 정해지지 않아 import는 생략했다. 예시의 상품 타입과 콘텐츠 컴포넌트는 앱에서 제공한다.
+구현 전 사용 계약을 기록한다. 개발용 패키지는 `@ryuwoong/react-native-bottomsheet`이며 예시에서는 import를 생략했다. 예시의 상품 타입과 콘텐츠 컴포넌트는 앱에서 제공한다.
 
 ## 화면 내 시트와 스택
 
