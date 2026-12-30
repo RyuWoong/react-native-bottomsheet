@@ -17,6 +17,11 @@ export type BottomSheetController<T = void> = Readonly<
     position: ReadonlyValue;
     animatedHeight: ReadonlyValue;
     [sheetInternals]: Pick<Core<T>, 'store' | 'setActive' | 'dismiss'> & {
+      values: {
+        progress: SharedValue<number>;
+        position: SharedValue<number>;
+        animatedHeight: SharedValue<number>;
+      };
       attach: (runtime: SheetRuntime) => () => void;
     };
   }
@@ -47,6 +52,7 @@ function createBinding<T>(
     animatedHeight,
     [sheetInternals]: {
       ...internal,
+      values: { progress, position, animatedHeight },
       attach(runtime) {
         const attachment = { runtime };
         renderer = attachment;
@@ -56,7 +62,11 @@ function createBinding<T>(
             try {
               release();
             } finally {
-              if (renderer === attachment) renderer = undefined;
+              if (renderer === attachment) {
+                renderer = undefined;
+                animatedHeight.set(0);
+                progress.set(0);
+              }
             }
           });
         };

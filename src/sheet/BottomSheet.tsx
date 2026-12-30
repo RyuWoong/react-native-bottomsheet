@@ -1,0 +1,328 @@
+import {
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
+import {
+  BackHandler,
+  Pressable,
+  StyleSheet,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
+import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
+import Animated, {
+  cancelAnimation,
+  Easing,
+  useAnimatedStyle,
+  useAnimatedReaction,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
+import type { MountBehavior, SnapPoint } from '../index';
+import type { SheetConfig, SheetMotion } from './createSheetController';
+import { type BottomSheetController, sheetInternals } from './useBottomSheet';
+import { SheetContext } from './useBottomSheetContext';
+import { useBottomSheetState } from './useBottomSheetState';
+
+type Styles = Partial<
+  Record<
+    'container' | 'backdrop' | 'content' | 'handle' | 'handleIndicator',
+    StyleProp<ViewStyle>
+  >
+>;
+
+export type BottomSheetProps<T = void> = SheetConfig & {
+  controller: BottomSheetController<T>;
+  children: ReactNode;
+  mountBehavior?: MountBehavior;
+  maxHeight?: Exclude<SnapPoint, 'content'>;
+  handle?: boolean | ReactElement;
+  backdrop?: boolean;
+  dismissOnBackdropPress?: boolean;
+  dismissOnBackPress?: boolean;
+  dismissOnSwipeDown?: boolean;
+  styles?: Styles;
+};
+
+function pixels(point: Exclude<SnapPoint, 'content'>, available: number) {
+  return typeof point === 'number'
+    ? point
+    : (available * parseFloat(point)) / 100;
+}
+
+export function BottomSheet<T>(props: BottomSheetProps<T>) {
+  const {
+    controller,
+    children,
+    mountBehavior = 'lazy',
+    handle = true,
+    backdrop = true,
+    dismissOnBackdropPress = true,
+    dismissOnBackPress = true,
+    dismissOnSwipeDown = true,
+    snapPoints = ['content'],
+    styles,
+  } = props;
+  const state = useBottomSheetState(controller);
+  const internal = controller[sheetInternals];
+  const { progress, animatedHeight, position } = internal.values;
+  const insets = useContext(SafeAreaInsetsContext);
+  const [parent, setParent] = useState(0);
+  const [content, setContent] = useState<number>();
+  const [motion, setMotion] = useState<SheetMotion>();
+  const [openedOnce, setOpenedOnce] = useState(false);
+  const mounted =
+    state.isOpen ||
+    mountBehavior === 'always' ||
+    (mountBehavior === 'keepMounted' && openedOnce);
+  const available = Math.max(0, parent - (insets?.top ?? 0));
+  const limit = Math.min(
+    available,
+    pixels(props.maxHeight ?? '100%', available),
+  );
+  const heights = snapPoints.map((point) =>
+    Math.min(
+      limit,
+      point === 'content' ? (content ?? 0) : pixels(point, available),
+    ),
+  );
+  const latest = useRef({ props, heights });
+  useLayoutEffect(() => {
+    latest.current = { props, heights };
+  });
+  useLayoutEffect(
+    () =>
+      internal.attach({
+        getConfig: () => latest.current.props,
+        getSnapHeights: () => latest.current.heights,
+        animate: (next) => {
+          if (next.type === 'open') setOpenedOnce(true);
+          setMotion(next);
+        },
+      }),
+    [internal],
+  );
+
+  const index =
+    motion && motion.type !== 'close' ? motion.index : state.currentIndex;
+  const target = heights[index] ?? 0;
+  const closing = motion?.type === 'close';
+  const needsContent = snapPoints[index] === 'content' && content === undefined;
+  const active = state.isActive && state.status === 'opened';
+  const draggingFrom = useSharedValue(0);
+
+  useLayoutEffect(() => {
+    if (!motion || (!closing && (!parent || needsContent))) return;
+    let cancelled = false;
+    const finish = () => {
+      if (cancelled) return;
+      motion.complete(target);
+      if (
+        closing &&
+        mountBehavior === 'lazy' &&
+        !internal.store.getSnapshot().isOpen
+      )
+        setContent(undefined);
+      setMotion((value) => (value === motion ? undefined : value));
+    };
+    const timing = {
+      duration: closing ? 210 : 270,
+      easing: Easing.out(Easing.cubic),
+    };
+    progress.set(withTiming(closing ? 0 : 1, timing));
+    animatedHeight.set(
+      withTiming(closing ? 0 : target, timing, (done) => {
+        'worklet';
+        if (done) scheduleOnRN(finish);
+      }),
+    );
+    return () => {
+      cancelled = true;
+      cancelAnimation(animatedHeight);
+      cancelAnimation(progress);
+    };
+  }, [
+    internal,
+    mountBehavior,
+    motion,
+    closing,
+    target,
+    parent,
+    needsContent,
+    animatedHeight,
+    progress,
+  ]);
+
+  useEffect(() => {
+    if (active && !motion && target !== state.height) controller.snapTo(index);
+  }, [active, motion, target, state.height, controller, index]);
+
+  useEffect(() => {
+    if (!state.isActive) return;
+    const subscription = BackHandler.addEventListener(
+      'hardwareBackPress',
+      () => {
+        if (!active) return true;
+        if (!dismissOnBackPress) return false;
+        internal.dismiss('backPress');
+        return true;
+      },
+    );
+    return () => subscription.remove();
+  }, [active, state.isActive, dismissOnBackPress, internal]);
+
+  useAnimatedReaction(
+    () => parent - animatedHeight.get(),
+    (y) => {
+      position.set(y);
+    },
+  );
+  const panelStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: -animatedHeight.get() }],
+  }));
+  const backdropStyle = useAnimatedStyle(() => ({ opacity: progress.get() }));
+
+  function settle(projected: number) {
+    const current = internal.store.getSnapshot();
+    if (current.status !== 'opened') return;
+    let nearest = current.currentIndex;
+    for (let i = 0; i < heights.length; i++) {
+      if (
+        Math.abs(heights[i] - projected) <
+        Math.abs(heights[nearest] - projected)
+      )
+        nearest = i;
+    }
+    if (dismissOnSwipeDown && projected < Math.min(...heights) / 2)
+      internal.dismiss('gesture');
+    else controller.snapTo(nearest);
+  }
+  const max = Math.max(0, ...heights);
+  const min = Math.min(...heights);
+  const pan = usePanGesture({
+    enabled: active && !motion && handle !== false,
+    onActivate: () => {
+      'worklet';
+      draggingFrom.set(animatedHeight.get());
+    },
+    onUpdate: (event) => {
+      'worklet';
+      const height = Math.max(
+        dismissOnSwipeDown ? 0 : min,
+        Math.min(max, draggingFrom.get() - event.translationY),
+      );
+      animatedHeight.set(height);
+      progress.set(Math.min(1, height / Math.max(1, min)));
+    },
+    onDeactivate: (event) => {
+      'worklet';
+      scheduleOnRN(
+        settle,
+        event.canceled
+          ? draggingFrom.get()
+          : animatedHeight.get() - event.velocityY * 0.15,
+      );
+    },
+  });
+
+  return (
+    <View
+      testID="bottom-sheet-root"
+      style={base.root}
+      pointerEvents={state.isOpen ? 'box-none' : 'none'}
+      onLayout={(event) => setParent(event.nativeEvent.layout.height)}
+      accessibilityViewIsModal={backdrop && state.isOpen}
+      accessibilityElementsHidden={!state.isOpen}
+      importantForAccessibility={state.isOpen ? 'auto' : 'no-hide-descendants'}
+    >
+      {state.isOpen && backdrop && (
+        <Animated.View
+          style={[
+            StyleSheet.absoluteFill,
+            base.backdrop,
+            styles?.backdrop,
+            backdropStyle,
+          ]}
+        >
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="배경"
+            disabled={!dismissOnBackdropPress || !active}
+            style={StyleSheet.absoluteFill}
+            onPress={() => internal.dismiss('backdrop')}
+          />
+        </Animated.View>
+      )}
+      {mounted && (
+        <SheetContext.Provider value={controller}>
+          <Animated.View
+            style={[
+              base.panel,
+              styles?.container,
+              { height: limit, opacity: state.isOpen && target > 0 ? 1 : 0 },
+              panelStyle,
+            ]}
+            pointerEvents={active ? 'auto' : 'none'}
+          >
+            <View
+              style={{
+                height: snapPoints.includes('content') ? undefined : target,
+                maxHeight: limit || undefined,
+                paddingBottom: insets?.bottom ?? 0,
+              }}
+              testID="bottom-sheet-content"
+              onLayout={(event) => setContent(event.nativeEvent.layout.height)}
+            >
+              {handle !== false && (
+                <GestureDetector gesture={pan}>
+                  <View
+                    style={[base.handle, styles?.handle]}
+                    collapsable={false}
+                  >
+                    {handle === true ? (
+                      <View style={[base.indicator, styles?.handleIndicator]} />
+                    ) : (
+                      handle
+                    )}
+                  </View>
+                </GestureDetector>
+              )}
+              <View style={[base.content, styles?.content]}>{children}</View>
+            </View>
+          </Animated.View>
+        </SheetContext.Provider>
+      )}
+    </View>
+  );
+}
+
+const base = StyleSheet.create({
+  root: { ...StyleSheet.absoluteFill, overflow: 'hidden' },
+  backdrop: { backgroundColor: 'rgba(13, 19, 36, 0.45)' },
+  panel: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: '100%',
+    overflow: 'hidden',
+    backgroundColor: 'white',
+    borderTopLeftRadius: 26,
+    borderTopRightRadius: 26,
+  },
+  handle: { alignItems: 'center', justifyContent: 'center', height: 44 },
+  indicator: {
+    width: 40,
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: '#CDD1DA',
+  },
+  content: { flexShrink: 1 },
+});

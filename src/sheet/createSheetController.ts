@@ -18,7 +18,7 @@ export type SheetMotion =
   | { type: 'snap'; index: number; complete: (height: number) => void }
   | { type: 'close'; transition: BottomSheetTransition; complete: () => void };
 
-type SheetConfig = {
+export type SheetConfig = {
   snapPoints?: readonly SnapPoint[];
   initialSnapIndex?: number;
   transition?: BottomSheetTransition;

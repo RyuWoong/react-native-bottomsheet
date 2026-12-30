@@ -2,33 +2,42 @@
 
 React Native New Architecture 전용 바텀시트 라이브러리다. 개발용 패키지 이름은 `@ryuwoong/react-native-bottomsheet`이며 npm 배포는 비활성화했다.
 
-패키지에서 [useBottomSheet](src/sheet/useBottomSheet.ts)와 [useBottomSheetState](src/sheet/useBottomSheetState.ts)를 제공한다. Expo 예제 앱의 열기·닫기 버튼으로 Controller 상태 변화를 확인할 수 있다. 시트 화면과 실제 애니메이션, 제스처는 아직 구현 전이다.
+Expo [예제 화면](example/Welcome.tsx)에서 **테마 변경**을 누르면 화면 안에 선언한 시트가 열린다. 테마를 고르면 시트가 닫힌 뒤 선택한 테마가 적용된다. 취소하거나 배경을 누르거나 핸들을 아래로 끌면 기존 테마를 유지한다.
 
-## React에서 상태 구독하기
+## 화면에 시트 선언하기
+
+앱 루트에 [예제](example/App.tsx)처럼 `GestureHandlerRootView`와 `SafeAreaProvider`를 배치한다. 시트는 부모 영역을 덮으므로 화면 컨테이너의 마지막 자식으로 선언한다. 단독 시트에는 `BottomSheetProvider`가 필요 없다.
 
 ```tsx
-import { Button } from 'react-native';
+import { Button, View } from 'react-native';
 import {
+  BottomSheet,
   useBottomSheet,
-  useBottomSheetState,
+  useBottomSheetContext,
 } from '@ryuwoong/react-native-bottomsheet';
 
-function SheetToggle() {
-  const sheet = useBottomSheet();
-  const { isOpen } = useBottomSheetState(sheet);
+function Confirm() {
+  const sheet = useBottomSheetContext<boolean>();
+  return <Button title="확인" onPress={() => sheet.close(true)} />;
+}
+
+function Screen({ onConfirm }: { onConfirm: () => void }) {
+  const sheet = useBottomSheet<boolean>();
+  async function ask() {
+    if (await sheet.open()) onConfirm();
+  }
   return (
-    <Button
-      title={isOpen ? '닫기' : '열기'}
-      onPress={() => {
-        if (isOpen) sheet.close();
-        else void sheet.open();
-      }}
-    />
+    <View style={{ flex: 1 }}>
+      <Button title="열기" onPress={() => void ask()} />
+      <BottomSheet controller={sheet}>
+        <Confirm />
+      </BottomSheet>
+    </View>
   );
 }
 ```
 
-명령만 실행할 컴포넌트는 상태 구독을 생략할 수 있다. [예제](example/Welcome.tsx)에서는 자식 컴포넌트만 구독한다. 화면이 연결되지 않은 상태에서는 높이가 0이고 열림·닫힘 전환은 즉시 끝난다. `open()`의 Promise는 닫거나 소유 컴포넌트가 언마운트될 때까지 대기한다.
+`useBottomSheetContext<T>()`는 가장 가까운 시트의 Controller를 반환한다. `open()`은 닫힘이 끝나면 결과를 반환하고, 선택 없이 닫으면 `undefined`를 반환한다. 상태가 필요한 컴포넌트만 `useBottomSheetState(sheet)`로 구독한다.
 
 ## 시작하기
 
