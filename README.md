@@ -2,7 +2,7 @@
 
 React Native New Architecture 전용 바텀시트 라이브러리다. 개발용 패키지 이름은 `@ryuwoong/react-native-bottomsheet`이며 npm 배포는 비활성화했다.
 
-현재는 개발 환경과 [공개 타입](src/index.ts)을 초기화한 단계다. Expo 예제 앱은 로컬 패키지 이름과 전환 타입을 사용한다. 시트 컴포넌트, Controller, 제스처 동작은 아직 구현 전이다.
+현재 패키지 진입점에서는 [공개 타입](src/index.ts)을 제공한다. [Store](src/sheet/createSheetStore.ts)와 [Controller](src/sheet/createSheetController.ts)는 내부 모듈로 구현했다. Expo 예제 앱은 로컬 패키지 이름과 전환 타입을 사용한다. 시트 컴포넌트와 Hook, 실제 애니메이션 및 제스처 연결은 아직 구현 전이다.
 
 ## 시작하기
 
@@ -22,7 +22,7 @@ pnpm example
 | --- | --- |
 | `pnpm build` | Bob으로 ES 모듈과 TypeScript 선언을 lib/에 생성 |
 | `pnpm check` | 빌드, 라이브러리·예제 타입 검사, ESLint, Prettier 검사, Jest 순으로 실행 |
-| `pnpm test` | Jest와 React Native Testing Library로 예제 화면 테스트 |
+| `pnpm test` | Jest로 시트 상태·명령을 검증하고 React Native Testing Library로 예제 화면 테스트 |
 | `pnpm format` | 소스와 설정 파일 포맷 |
 | `pnpm --dir example exec expo install --check` | Expo SDK와 의존성 버전 비교 |
 | `pnpm --dir example exec expo export --platform all` | iOS·Android용 앱 번들을 example/dist/에 생성 |
