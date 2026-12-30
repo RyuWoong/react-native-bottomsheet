@@ -23,12 +23,14 @@ import Animated, {
   useAnimatedStyle,
   useAnimatedReaction,
   useSharedValue,
+  withSpring,
   withTiming,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import type { MountBehavior, SnapPoint } from '../index';
 import type { SheetConfig, SheetMotion } from './createSheetController';
 import { type BottomSheetController, sheetInternals } from './useBottomSheet';
+import { resolveDragTarget, type DragEnd } from './resolveDragTarget';
 import { SheetContext } from './useBottomSheetContext';
 import { useBottomSheetState } from './useBottomSheetState';
 
@@ -133,17 +135,27 @@ export function BottomSheet<T>(props: BottomSheetProps<T>) {
         setContent(undefined);
       setMotion((value) => (value === motion ? undefined : value));
     };
-    const timing = {
-      duration: closing ? 210 : 270,
-      easing: Easing.out(Easing.cubic),
+    const onFinish = (done?: boolean) => {
+      'worklet';
+      if (done) scheduleOnRN(finish);
     };
-    progress.set(withTiming(closing ? 0 : 1, timing));
-    animatedHeight.set(
-      withTiming(closing ? 0 : target, timing, (done) => {
-        'worklet';
-        if (done) scheduleOnRN(finish);
-      }),
-    );
+    const { animation } = motion;
+    const endHeight = closing ? 0 : target;
+    const endProgress = closing ? 0 : 1;
+    if ('duration' in animation) {
+      const config = { ...animation, easing: Easing.out(Easing.cubic) };
+      progress.set(withTiming(endProgress, config));
+      animatedHeight.set(withTiming(endHeight, config, onFinish));
+    } else {
+      // Scale height velocity into the backdrop's 0..1 progress range.
+      const distance = endHeight - animatedHeight.get();
+      const velocity =
+        distance === 0
+          ? 0
+          : (animation.velocity * (endProgress - progress.get())) / distance;
+      progress.set(withSpring(endProgress, { ...animation, velocity }));
+      animatedHeight.set(withSpring(endHeight, animation, onFinish));
+    }
     return () => {
       cancelled = true;
       cancelAnimation(animatedHeight);
@@ -162,8 +174,8 @@ export function BottomSheet<T>(props: BottomSheetProps<T>) {
   ]);
 
   useEffect(() => {
-    if (active && !motion && target !== state.height) controller.snapTo(index);
-  }, [active, motion, target, state.height, controller, index]);
+    if (active && !motion && target !== state.height) internal.resize();
+  }, [active, motion, target, state.height, internal]);
 
   useEffect(() => {
     if (!state.isActive) return;
@@ -190,20 +202,16 @@ export function BottomSheet<T>(props: BottomSheetProps<T>) {
   }));
   const backdropStyle = useAnimatedStyle(() => ({ opacity: progress.get() }));
 
-  function settle(projected: number) {
+  function settle(drag: DragEnd) {
     const current = internal.store.getSnapshot();
     if (current.status !== 'opened') return;
-    let nearest = current.currentIndex;
-    for (let i = 0; i < heights.length; i++) {
-      if (
-        Math.abs(heights[i] - projected) <
-        Math.abs(heights[nearest] - projected)
-      )
-        nearest = i;
-    }
-    if (dismissOnSwipeDown && projected < Math.min(...heights) / 2)
-      internal.dismiss('gesture');
-    else controller.snapTo(nearest);
+    const destination = resolveDragTarget(
+      heights,
+      current.currentIndex,
+      dismissOnSwipeDown,
+      drag,
+    );
+    internal.settleDrag(destination, drag.canceled ? 0 : drag.velocityY);
   }
   const max = Math.max(0, ...heights);
   const min = Math.min(...heights);
@@ -224,12 +232,12 @@ export function BottomSheet<T>(props: BottomSheetProps<T>) {
     },
     onDeactivate: (event) => {
       'worklet';
-      scheduleOnRN(
-        settle,
-        event.canceled
-          ? draggingFrom.get()
-          : animatedHeight.get() - event.velocityY * 0.15,
-      );
+      scheduleOnRN(settle, {
+        height: animatedHeight.get(),
+        translationY: event.translationY,
+        velocityY: event.velocityY,
+        canceled: event.canceled,
+      });
     },
   });
 

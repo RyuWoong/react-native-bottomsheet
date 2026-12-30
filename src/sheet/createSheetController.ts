@@ -5,10 +5,11 @@ import type {
   SnapPoint,
 } from '../index';
 import { createSheetStore } from './createSheetStore';
+import { dragSpring, timing, type SheetAnimation } from './sheetAnimation';
 
 declare const __DEV__: boolean;
 
-export type SheetMotion =
+export type SheetMotion = { animation: SheetAnimation } & (
   | {
       type: 'open';
       transition: BottomSheetTransition;
@@ -16,7 +17,8 @@ export type SheetMotion =
       complete: (height: number) => void;
     }
   | { type: 'snap'; index: number; complete: (height: number) => void }
-  | { type: 'close'; transition: BottomSheetTransition; complete: () => void };
+  | { type: 'close'; transition: BottomSheetTransition; complete: () => void }
+);
 
 export type SheetConfig = {
   snapPoints?: readonly SnapPoint[];
@@ -83,6 +85,7 @@ export function createSheetController<T = void>(runtime: SheetRuntime) {
     if (id !== motionId) return;
     runtime.animate({
       type: 'open',
+      animation: timing.open,
       index,
       transition,
       complete(height) {
@@ -124,7 +127,11 @@ export function createSheetController<T = void>(runtime: SheetRuntime) {
     }
   }
 
-  function close(value?: T, reason: BottomSheetCloseReason = 'programmatic') {
+  function close(
+    value?: T,
+    reason: BottomSheetCloseReason = 'programmatic',
+    animation: SheetAnimation = timing.close,
+  ) {
     if (disposed || !current || closing) return;
     closing = reason;
     const id = ++motionId;
@@ -139,6 +146,7 @@ export function createSheetController<T = void>(runtime: SheetRuntime) {
     }
     runtime.animate({
       type: 'close',
+      animation,
       transition,
       complete() {
         if (id === motionId) finish(reason, value);
@@ -161,13 +169,14 @@ export function createSheetController<T = void>(runtime: SheetRuntime) {
     }
   }
 
-  function snapTo(index: number) {
+  function snapTo(index: number, animation: SheetAnimation = timing.snap) {
     const state = getSnapshot();
     if (state.status !== 'opened' || closing) return;
     if (!validIndex(index, runtime.getConfig().snapPoints?.length ?? 1)) return;
     const id = ++motionId;
     runtime.animate({
       type: 'snap',
+      animation,
       index,
       complete(height) {
         if (id !== motionId) return;
@@ -193,11 +202,17 @@ export function createSheetController<T = void>(runtime: SheetRuntime) {
     controller: {
       open,
       close: (value?: T) => close(value),
-      snapTo,
+      snapTo: (index: number) => snapTo(index),
       expand: () => snapToExtreme(Math.max),
       collapse: () => snapToExtreme(Math.min),
     },
     store: { getSnapshot, subscribe },
+    resize: () => snapTo(getSnapshot().currentIndex, timing.resize),
+    settleDrag(destination: number | 'close', velocityY: number) {
+      const spring = dragSpring(velocityY);
+      if (destination === 'close') close(undefined, 'gesture', spring);
+      else snapTo(destination, spring);
+    },
     setActive(isActive: boolean) {
       if (getSnapshot().isOpen) update({ isActive });
     },

@@ -16,7 +16,10 @@ export type BottomSheetController<T = void> = Readonly<
     progress: ReadonlyValue;
     position: ReadonlyValue;
     animatedHeight: ReadonlyValue;
-    [sheetInternals]: Pick<Core<T>, 'store' | 'setActive' | 'dismiss'> & {
+    [sheetInternals]: Pick<
+      Core<T>,
+      'store' | 'setActive' | 'dismiss' | 'resize' | 'settleDrag'
+    > & {
       values: {
         progress: SharedValue<number>;
         position: SharedValue<number>;

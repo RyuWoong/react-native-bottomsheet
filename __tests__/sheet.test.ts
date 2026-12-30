@@ -264,3 +264,40 @@ test('onClosed can reopen without replacing a queued request', async () => {
   complete();
   expect(await next).toBeUndefined();
 });
+
+test('opening, explicit snaps, content resizing and closing use distinct timing policies', () => {
+  const { controller, motions, complete, resize } = setup();
+  void controller.open();
+  expect(motions[0].animation).toEqual({ duration: 300 });
+  complete();
+  resize();
+  expect(motions[0].animation).toEqual({ duration: 200 });
+  complete();
+  controller.snapTo(0);
+  expect(motions[0].animation).toEqual({ duration: 250 });
+  complete();
+  controller.close();
+  expect(motions[0].animation).toEqual({ duration: 250 });
+  complete();
+});
+
+test('drag settling and dismissal use clamped critical damping and follow release velocity', async () => {
+  const { controller, motions, complete, settleDrag, config } = setup();
+  const result = controller.open();
+  complete();
+  settleDrag(2, -700);
+  const animation = motions[0].animation;
+  if ('duration' in animation) throw new Error('Expected spring');
+  expect(animation.velocity).toBe(700);
+  expect(animation.overshootClamping).toBe(true);
+  expect(animation.damping ** 2).toBeCloseTo(
+    4 * animation.mass * animation.stiffness,
+  );
+  complete();
+  settleDrag('close', 1200);
+  expect(motions[0].animation).toEqual({ ...animation, velocity: -1200 });
+  expect(config.onClosed).not.toHaveBeenCalled();
+  complete();
+  expect(config.onClosed).toHaveBeenCalledWith('gesture');
+  await expect(result).resolves.toBeUndefined();
+});
