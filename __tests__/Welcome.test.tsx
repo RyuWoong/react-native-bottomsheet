@@ -7,11 +7,11 @@ import {
 import { Welcome } from '../example/Welcome';
 
 async function layout(id: string, height: number) {
-  await fireEvent(
-    screen.getByTestId(id, { includeHiddenElements: true }),
-    'layout',
-    { nativeEvent: { layout: { height } } },
-  );
+  for (const view of screen.getAllByTestId(id, {
+    includeHiddenElements: true,
+  })) {
+    await fireEvent(view, 'layout', { nativeEvent: { layout: { height } } });
+  }
 }
 
 test('시트에서 선택한 테마가 닫힌 뒤 화면에 반영된다', async () => {
@@ -38,4 +38,28 @@ test('배경을 누르면 테마를 유지하고 다음 열기에서 다시 측�
     await waitFor(() => expect(screen.queryByText('테마 선택')).toBeNull());
     expect(screen.getByText('Dawn')).toBeTruthy();
   }
+});
+
+test('콘텐츠 높이와 고정·비율 지점을 오가며 최신 측정값과 상한을 적용한다', async () => {
+  await render(<Welcome />);
+  await layout('bottom-sheet-root', 800);
+  await fireEvent.press(screen.getByText('시트 높이 실험'));
+  await layout('bottom-sheet-content', 390);
+  expect(await screen.findByText('390 pt')).toBeTruthy();
+  await fireEvent.press(screen.getByLabelText('색상 추가'));
+  await layout('bottom-sheet-content', 454);
+  expect(await screen.findByText('454 pt')).toBeTruthy();
+  await fireEvent.press(screen.getByText('300pt'));
+  expect(await screen.findByText('300 pt')).toBeTruthy();
+  await fireEvent.press(screen.getByLabelText('색상 삭제'));
+  await layout('bottom-sheet-content', 390);
+  expect(screen.getByText('300 pt')).toBeTruthy();
+  await fireEvent.press(screen.getByText('60%'));
+  expect(await screen.findByText('480 pt')).toBeTruthy();
+  await fireEvent.press(screen.getByText('콘텐츠'));
+  expect(await screen.findByText('390 pt')).toBeTruthy();
+  await layout('bottom-sheet-content', 710);
+  expect(await screen.findByText('600 pt')).toBeTruthy();
+  await layout('bottom-sheet-content', 326);
+  expect(await screen.findByText('326 pt')).toBeTruthy();
 });
