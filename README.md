@@ -2,7 +2,33 @@
 
 React Native New Architecture 전용 바텀시트 라이브러리다. 개발용 패키지 이름은 `@ryuwoong/react-native-bottomsheet`이며 npm 배포는 비활성화했다.
 
-현재 패키지 진입점에서는 [공개 타입](src/index.ts)을 제공한다. [Store](src/sheet/createSheetStore.ts)와 [Controller](src/sheet/createSheetController.ts)는 내부 모듈로 구현했다. Expo 예제 앱은 로컬 패키지 이름과 전환 타입을 사용한다. 시트 컴포넌트와 Hook, 실제 애니메이션 및 제스처 연결은 아직 구현 전이다.
+패키지에서 [useBottomSheet](src/sheet/useBottomSheet.ts)와 [useBottomSheetState](src/sheet/useBottomSheetState.ts)를 제공한다. Expo 예제 앱의 열기·닫기 버튼으로 Controller 상태 변화를 확인할 수 있다. 시트 화면과 실제 애니메이션, 제스처는 아직 구현 전이다.
+
+## React에서 상태 구독하기
+
+```tsx
+import { Button } from 'react-native';
+import {
+  useBottomSheet,
+  useBottomSheetState,
+} from '@ryuwoong/react-native-bottomsheet';
+
+function SheetToggle() {
+  const sheet = useBottomSheet();
+  const { isOpen } = useBottomSheetState(sheet);
+  return (
+    <Button
+      title={isOpen ? '닫기' : '열기'}
+      onPress={() => {
+        if (isOpen) sheet.close();
+        else void sheet.open();
+      }}
+    />
+  );
+}
+```
+
+명령만 실행할 컴포넌트는 상태 구독을 생략할 수 있다. [예제](example/Welcome.tsx)에서는 자식 컴포넌트만 구독한다. 화면이 연결되지 않은 상태에서는 높이가 0이고 열림·닫힘 전환은 즉시 끝난다. `open()`의 Promise는 닫거나 소유 컴포넌트가 언마운트될 때까지 대기한다.
 
 ## 시작하기
 

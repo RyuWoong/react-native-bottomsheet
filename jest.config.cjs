@@ -1,5 +1,9 @@
 module.exports = {
   preset: '@react-native/jest-preset',
+  resolver: 'react-native-reanimated/jest/resolver',
+  moduleNameMapper: {
+    '^@ryuwoong/react-native-bottomsheet$': '<rootDir>/src/index.ts',
+  },
   roots: ['<rootDir>/__tests__'],
   transform: {
     '^.+\\.[jt]sx?$': [
@@ -8,6 +12,6 @@ module.exports = {
     ],
   },
   transformIgnorePatterns: [
-    'node_modules/(?!\\.pnpm/|react-native/|@react-native/)',
+    'node_modules/(?!\\.pnpm/|react-native(-reanimated|-worklets)?/|@react-native/)',
   ],
 };

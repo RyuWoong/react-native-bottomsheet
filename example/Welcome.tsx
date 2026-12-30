@@ -1,10 +1,34 @@
-import { StyleSheet, Text, View } from 'react-native';
-import type { BottomSheetTransition } from '@ryuwoong/react-native-bottomsheet';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  useBottomSheet,
+  useBottomSheetState,
+  type BottomSheetController,
+} from '@ryuwoong/react-native-bottomsheet';
 import { name } from '@ryuwoong/react-native-bottomsheet/package.json';
 
-const transitions: BottomSheetTransition[] = ['push', 'switch', 'morph'];
+function SheetStatus({ sheet }: { sheet: BottomSheetController }) {
+  const { status, isOpen } = useBottomSheetState(sheet);
+  return (
+    <View style={styles.demo}>
+      <Text style={styles.status} accessibilityLiveRegion="polite">
+        {status}
+      </Text>
+      <Pressable
+        accessibilityRole="button"
+        style={({ pressed }) => [styles.button, pressed && styles.pressed]}
+        onPress={() => {
+          if (isOpen) sheet.close();
+          else void sheet.open();
+        }}
+      >
+        <Text style={styles.buttonText}>{isOpen ? '닫기' : '열기'}</Text>
+      </Pressable>
+    </View>
+  );
+}
 
 export function Welcome() {
+  const sheet = useBottomSheet();
   return (
     <View style={styles.panel}>
       <Text style={styles.label}>EXPO 58 / NEW ARCHITECTURE</Text>
@@ -12,8 +36,8 @@ export function Welcome() {
         Bottom Sheet
       </Text>
       <Text style={styles.packageName}>{name}</Text>
-      <Text style={styles.caption}>전환 예제 준비 중</Text>
-      <Text style={styles.transitions}>{transitions.join('  ·  ')}</Text>
+      <Text style={styles.caption}>Controller 상태 확인</Text>
+      <SheetStatus sheet={sheet} />
     </View>
   );
 }
@@ -39,10 +63,19 @@ const styles = StyleSheet.create({
   },
   packageName: { fontSize: 13, color: '#47546F' },
   caption: { marginTop: 32, fontSize: 14, color: '#47546F' },
-  transitions: {
-    marginTop: 6,
-    fontSize: 18,
-    color: '#18233B',
-    fontWeight: '600',
+  demo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 8,
   },
+  status: { fontSize: 20, fontWeight: '600', color: '#18233B' },
+  button: {
+    backgroundColor: '#4054B3',
+    borderRadius: 12,
+    paddingHorizontal: 24,
+    paddingVertical: 14,
+  },
+  buttonText: { fontWeight: '600', color: '#FFFFFF' },
+  pressed: { opacity: 0.75 },
 });

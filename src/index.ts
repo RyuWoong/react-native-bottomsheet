@@ -10,3 +10,10 @@ export type OpenOptions = {
   transition?: BottomSheetTransition;
   snapIndex?: number;
 };
+
+export {
+  useBottomSheet,
+  type BottomSheetController,
+} from './sheet/useBottomSheet';
+export { useBottomSheetState } from './sheet/useBottomSheetState';
+export type { SheetState as BottomSheetState } from './sheet/createSheetStore';

@@ -29,7 +29,7 @@ type SheetConfig = {
   onSnapChange?: (index: number, previousIndex: number) => void;
 };
 
-type SheetRuntime = {
+export type SheetRuntime = {
   // Read the latest props and measured heights, in declaration order.
   getConfig: () => SheetConfig;
   getSnapHeights: () => readonly number[];
@@ -146,17 +146,18 @@ export function createSheetController<T = void>(runtime: SheetRuntime) {
     });
   }
 
-  function dispose() {
-    if (disposed) return;
-    disposed = true;
+  // A conditional view can unmount while its controller owner remains mounted.
+  function release() {
     queued?.resolve(undefined);
     queued = undefined;
     if (!current) return;
     ++motionId;
+    const notifyClose = !closing;
+    closing ??= 'unmount';
     try {
-      if (!closing) runtime.getConfig().onClose?.('unmount');
+      if (notifyClose) runtime.getConfig().onClose?.('unmount');
     } finally {
-      finish(closing ?? 'unmount');
+      finish(closing);
     }
   }
 
@@ -203,6 +204,11 @@ export function createSheetController<T = void>(runtime: SheetRuntime) {
     dismiss: (
       reason: Exclude<BottomSheetCloseReason, 'programmatic' | 'unmount'>,
     ) => close(undefined, reason),
-    dispose,
+    release,
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      release();
+    },
   };
 }

@@ -2,7 +2,7 @@
 
 [요구사항](requirements.md) · [아키텍처](architecture.md) · [공개 API](api.md) · [동작 정책](behavior.md)
 
-1단계의 프로젝트 초기화를 마쳤다. 2단계에서는 개별 시트의 Store와 Controller를 구현하고 [단위 테스트](../__tests__/sheet.test.ts)에서 애니메이션 완료 시점을 직접 제어한다. React 연결과 기기 테스트는 아직 진행하지 않았다.
+1단계의 프로젝트 초기화를 마쳤다. 2단계에서는 개별 시트의 Store와 Controller를 두 Hook으로 React에 연결했다. [단위 테스트](../__tests__/sheet.test.ts)에서 애니메이션 완료 시점을 제어하고 [Hook 테스트](../__tests__/hooks.test.tsx)에서 구독 전환과 언마운트를 검증한다. 시트 화면과 실제 애니메이션 구현, 기기 테스트는 아직 진행하지 않았다.
 
 ## 구현 순서 제안
 
