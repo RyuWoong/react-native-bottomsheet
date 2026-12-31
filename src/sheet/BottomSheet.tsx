@@ -40,6 +40,11 @@ import { SheetContext } from './useBottomSheetContext';
 import { useBottomSheetState } from './useBottomSheetState';
 import { useScreenFocus } from './BottomSheetScreen';
 import { useSheetKeyboard } from './useSheetKeyboard';
+import {
+  OptionsContext,
+  GlobalOpenContext,
+  useSheetStyles,
+} from '../global/defaults';
 import { StackContext } from '../stack/BottomSheetStack';
 import { useStackLayer } from '../stack/useStackLayer';
 
@@ -71,18 +76,22 @@ function pixels(point: Exclude<SnapPoint, 'content'>, available: number) {
 }
 
 export function BottomSheet<T>(props: BottomSheetProps<T>) {
+  const defaults = useContext(OptionsContext);
+  const globalOpen = useContext(GlobalOpenContext);
+  const styles = useSheetStyles(props.styles);
   const {
     controller,
     children,
-    keyboardBehavior = 'interactive',
-    mountBehavior = 'lazy',
-    handle = true,
-    backdrop = true,
-    dismissOnBackdropPress = true,
-    dismissOnBackPress = true,
-    dismissOnSwipeDown = true,
-    snapPoints = ['content'],
-    styles,
+    keyboardBehavior = defaults.keyboardBehavior ?? 'interactive',
+    mountBehavior = defaults.mountBehavior ?? 'lazy',
+    handle = defaults.handle ?? true,
+    backdrop = defaults.backdrop ?? true,
+    dismissOnBackdropPress = defaults.dismissOnBackdropPress ?? true,
+    dismissOnBackPress = defaults.dismissOnBackPress ?? true,
+    dismissOnSwipeDown = defaults.dismissOnSwipeDown ?? true,
+    snapPoints = defaults.snapPoints ?? ['content'],
+    maxHeight = defaults.maxHeight,
+    initialSnapIndex = defaults.initialSnapIndex,
   } = props;
   const stack = useContext(StackContext);
   const store = stack?.store;
@@ -123,7 +132,7 @@ export function BottomSheet<T>(props: BottomSheetProps<T>) {
   const fullHeight = Math.max(0, parent - (insets?.top ?? 0));
   const visible = Math.max(0, fullHeight - overlap);
   const available = keyboardBehavior === 'resize' ? visible : fullHeight;
-  const limit = Math.min(visible, pixels(props.maxHeight ?? '100%', available));
+  const limit = Math.min(visible, pixels(maxHeight ?? '100%', available));
   const heights = snapPoints.map((point) =>
     Math.min(
       limit,
@@ -138,7 +147,9 @@ export function BottomSheet<T>(props: BottomSheetProps<T>) {
   };
   const config = {
     ...props,
-    transition: props.transition ?? stack?.transition,
+    snapPoints,
+    initialSnapIndex,
+    transition: props.transition ?? stack?.transition ?? defaults.transition,
   };
   const latest = useRef({ config, heights, presentation, receivesInput });
   useLayoutEffect(() => {
@@ -224,7 +235,7 @@ export function BottomSheet<T>(props: BottomSheetProps<T>) {
   }, [active, dragging, motion, target, state.height, internal]);
 
   useLayoutEffect(() => {
-    if (!receivesInput) return;
+    if (!receivesInput || globalOpen) return;
     const subscription = BackHandler.addEventListener(
       'hardwareBackPress',
       () => {
@@ -239,7 +250,7 @@ export function BottomSheet<T>(props: BottomSheetProps<T>) {
       },
     );
     return () => subscription.remove();
-  }, [active, receivesInput, dismissOnBackPress, internal]);
+  }, [active, receivesInput, globalOpen, dismissOnBackPress, internal]);
 
   const { lift, panelStyle, dimStyle, dim, zIndex } = useStackLayer(
     stack?.entries,

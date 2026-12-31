@@ -1,5 +1,6 @@
 import {
   createContext,
+  useContext,
   useState,
   useSyncExternalStore,
   type ReactNode,
@@ -10,6 +11,7 @@ import Animated, {
   useAnimatedStyle,
 } from 'react-native-reanimated';
 import type { BottomSheetTransition } from '../index';
+import { OptionsContext } from '../global/defaults';
 import { useScreenFocus } from '../sheet/BottomSheetScreen';
 import { sheetInternals } from '../sheet/useBottomSheet';
 import {
@@ -99,9 +101,10 @@ function StackBackdrop({
 export function BottomSheetStack({
   children,
   controller,
-  transition = 'push',
+  transition,
 }: BottomSheetStackProps) {
   const focused = useScreenFocus();
+  const defaults = useContext(OptionsContext);
   const local = useBottomSheetStack();
   const store = (controller ?? local)[stackInternals];
   const entries = useSyncExternalStore(
@@ -111,7 +114,13 @@ export function BottomSheetStack({
   );
   const top = entries.at(-1);
   return (
-    <StackContext.Provider value={{ store, entries, transition }}>
+    <StackContext.Provider
+      value={{
+        store,
+        entries,
+        transition: transition ?? defaults.transition ?? 'push',
+      }}
+    >
       <View
         style={StyleSheet.absoluteFill}
         pointerEvents={focused ? 'box-none' : 'none'}

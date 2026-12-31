@@ -1,8 +1,11 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import {
   BottomSheet,
+  bottomSheet,
   useBottomSheet,
 } from '@ryuwoong/react-native-bottomsheet';
+
+import { GlobalDemo } from './GlobalDemo';
 
 export function Details({ goBack }: { goBack: () => void }) {
   const sheet = useBottomSheet();
@@ -35,6 +38,13 @@ export function Details({ goBack }: { goBack: () => void }) {
       <BottomSheet controller={sheet}>
         <View style={styles.content}>
           <Text style={styles.title}>두 번째 화면의 시트</Text>
+          <Pressable
+            accessibilityRole="button"
+            style={styles.secondary}
+            onPress={() => void bottomSheet.open(<GlobalDemo />)}
+          >
+            <Text style={styles.link}>전역 시트 열기</Text>
+          </Pressable>
           <Pressable
             accessibilityRole="button"
             style={styles.button}

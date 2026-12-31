@@ -33,3 +33,12 @@ export {
   BottomSheetScreen,
   type BottomSheetScreenProps,
 } from './sheet/BottomSheetScreen';
+export {
+  BottomSheetProvider,
+  bottomSheet,
+  useGlobalBottomSheet,
+  type BottomSheetProviderProps,
+  type GlobalBottomSheet,
+  type GlobalBottomSheetOptions,
+} from './global/BottomSheetProvider';
+export type { BottomSheetDefaultOptions } from './global/defaults';

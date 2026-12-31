@@ -77,7 +77,13 @@ function ThemePicker({ selected }: { selected: number }) {
   );
 }
 
-export function Welcome({ onNavigate }: { onNavigate?: () => void }) {
+export function Welcome({
+  onNavigate,
+  onGlobal,
+}: {
+  onNavigate?: () => void;
+  onGlobal?: () => void;
+}) {
   const sheet = useBottomSheet<number>();
   const options = useBottomSheet();
   const keyboard = useBottomSheet();
@@ -151,6 +157,16 @@ export function Welcome({ onNavigate }: { onNavigate?: () => void }) {
           <Text style={styles.demoTitle}>스택 실험</Text>
           <Text style={styles.secondary}>Push · Switch · Morph ›</Text>
         </Pressable>
+        {onGlobal && (
+          <Pressable
+            accessibilityRole="button"
+            onPress={onGlobal}
+            style={({ pressed }) => [styles.demo, pressed && styles.pressed]}
+          >
+            <Text style={styles.demoTitle}>전역 실험</Text>
+            <Text style={styles.secondary}>화면 전환 · 결과 반환 ›</Text>
+          </Pressable>
+        )}
         <Text style={styles.footer}>{name}</Text>
       </SafeAreaView>
       <BottomSheet controller={sheet}>

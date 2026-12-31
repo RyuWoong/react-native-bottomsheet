@@ -129,7 +129,11 @@ function showNotice() {
 }
 ```
 
-두 진입점 모두 `BottomSheetProvider`가 필요하다. 화면 내 시트와 동일하게 `close(value)`로 결과를 반환한다.
+앱 루트에서 `BottomSheetProvider`로 내비게이터를 감싼다. Hook은 가장 가까운 Provider를 사용하고, 외부 호출은 마지막으로 마운트된 Provider를 사용한다. Provider가 없으면 Hook은 오류를 던지고 외부 호출은 거부된 Promise를 반환한다.
+
+- 두 진입점은 같은 Provider의 전역 스택을 공유한다. 같은 JSX를 여러 번 전달해도 호출마다 별도 시트가 쌓인다. 각 시트는 `close(value)`로 자신의 결과만 반환한다.
+- 두 번째 인자는 `snapIndex`와 개별 시트 설정을 받는다. `controller`, `children`, `mountBehavior`는 전역 호출 옵션에서 제외한다. 가려진 시트는 유지하고 닫힘이 끝나면 제거한다. Provider가 제거되면 대기 중인 호출은 `undefined`로 완료된다.
+- 전역 콘텐츠는 내비게이터와 형제인 Root Host에서 렌더링된다. 화면의 Context가 필요하면 [예제](../example/App.tsx)처럼 호출한 화면에서 값이나 콜백을 전달한다.
 
 ## 시트 내부에서 Controller 접근
 
@@ -185,7 +189,7 @@ function ConfirmSheet({ message }: { message: string }) {
 | `maxHeight` | 숫자 또는 비율 | Safe Area 제외 가용 높이 |
 | `initialSnapIndex` | 선언 인덱스 | 유효한 `open({ snapIndex })` → 유효한 `initialSnapIndex` → `0` 순으로 선택 |
 | `transition` | `push`, `switch`, `morph` | `push` |
-| `mountBehavior` | `always`, `lazy`, `keepMounted` | `lazy` |
+| `mountBehavior` | `always`, `lazy`, `keepMounted` | 화면 내 시트에만 적용하며 기본값은 `lazy` |
 | `keyboardBehavior` | `interactive`, `resize`, `none` | `interactive` |
 | `handle` | boolean | `true`이면 기본 Handle 표시, `false`이면 Handle과 시트 드래그 비활성화 |
 | `backdrop` | boolean | `true`. `false`이면 전환 완료 후 Backdrop을 제거하고 시트 밖의 배경 터치를 허용 |
