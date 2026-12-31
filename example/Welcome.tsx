@@ -8,6 +8,7 @@ import {
 } from '@ryuwoong/react-native-bottomsheet';
 import { name } from '@ryuwoong/react-native-bottomsheet/package.json';
 
+import { KeyboardDemo } from './KeyboardDemo';
 import { ScrollDemo } from './ScrollDemo';
 import { HeightDemo } from './HeightDemo';
 
@@ -77,6 +78,7 @@ function ThemePicker({ selected }: { selected: number }) {
 
 export function Welcome() {
   const sheet = useBottomSheet<number>();
+  const keyboard = useBottomSheet();
   const scroll = useBottomSheet();
   const heights = useBottomSheet();
   const [selected, setSelected] = useState(0);
@@ -131,6 +133,14 @@ export function Welcome() {
           <Text style={styles.demoTitle}>스크롤 실험</Text>
           <Text style={styles.secondary}>ScrollView · FlatList ›</Text>
         </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => void keyboard.open()}
+          style={({ pressed }) => [styles.demo, pressed && styles.pressed]}
+        >
+          <Text style={styles.demoTitle}>키보드 실험</Text>
+          <Text style={styles.secondary}>입력창 위치와 높이 ›</Text>
+        </Pressable>
         <Text style={styles.footer}>{name}</Text>
       </SafeAreaView>
       <BottomSheet controller={sheet}>
@@ -138,6 +148,7 @@ export function Welcome() {
       </BottomSheet>
       <HeightDemo sheet={heights} />
       <ScrollDemo sheet={scroll} />
+      <KeyboardDemo sheet={keyboard} />
     </View>
   );
 }

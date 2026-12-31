@@ -2,7 +2,7 @@
 
 [요구사항](requirements.md) · [아키텍처](architecture.md) · [공개 API](api.md) · [동작 정책](behavior.md)
 
-단독 시트를 [Expo 예제](../example/Welcome.tsx)에 연결했다. iOS 시뮬레이터에서 시트 열기와 결과 반환, 배경 터치와 핸들 드래그로 닫기를 확인했다. 3단계의 키보드 대응과 Android 기기 검증은 남아 있다.
+단독 시트를 [Expo 예제](../example/Welcome.tsx)에 연결했다. iOS 시뮬레이터에서 시트 열기와 결과 반환, 배경 터치와 핸들 드래그로 닫기를 확인했다. 3단계의 기본 키보드 처리를 [키보드 실험](../example/KeyboardDemo.tsx)에 연결했다. iOS 시뮬레이터와 Android 에뮬레이터에서 모드 전환과 핸들 드래그를 확인했고 Android에서 Back 동작을 확인했다. 실물 기기 검증은 남아 있다.
 
 ## 구현 순서 제안
 

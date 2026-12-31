@@ -4,14 +4,17 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type ComponentRef,
   type ReactElement,
   type ReactNode,
 } from 'react';
 import {
   BackHandler,
+  Keyboard,
   PixelRatio,
   Pressable,
   StyleSheet,
+  TextInput,
   View,
   type StyleProp,
   type ViewStyle,
@@ -28,12 +31,13 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
-import type { MountBehavior, SnapPoint } from '../index';
+import type { KeyboardBehavior, MountBehavior, SnapPoint } from '../index';
 import type { SheetConfig, SheetMotion } from './createSheetController';
 import { type BottomSheetController, sheetInternals } from './useBottomSheet';
 import { resolveDragTarget, type DragEnd } from './resolveDragTarget';
 import { SheetContext } from './useBottomSheetContext';
 import { useBottomSheetState } from './useBottomSheetState';
+import { useSheetKeyboard } from './useSheetKeyboard';
 
 type Styles = Partial<
   Record<
@@ -45,6 +49,7 @@ type Styles = Partial<
 export type BottomSheetProps<T = void> = SheetConfig & {
   controller: BottomSheetController<T>;
   children: ReactNode;
+  keyboardBehavior?: KeyboardBehavior;
   mountBehavior?: MountBehavior;
   maxHeight?: Exclude<SnapPoint, 'content'>;
   handle?: boolean | ReactElement;
@@ -65,6 +70,7 @@ export function BottomSheet<T>(props: BottomSheetProps<T>) {
   const {
     controller,
     children,
+    keyboardBehavior = 'interactive',
     mountBehavior = 'lazy',
     handle = true,
     backdrop = true,
@@ -86,11 +92,17 @@ export function BottomSheet<T>(props: BottomSheetProps<T>) {
     state.isOpen ||
     mountBehavior === 'always' ||
     (mountBehavior === 'keepMounted' && openedOnce);
-  const available = Math.max(0, parent - (insets?.top ?? 0));
-  const limit = Math.min(
-    available,
-    pixels(props.maxHeight ?? '100%', available),
+  const root = useRef<ComponentRef<typeof View>>(null);
+  const { overlap, offset, dragging, beginDrag, endDrag } = useSheetKeyboard(
+    root,
+    state.isActive,
+    keyboardBehavior,
+    parent,
   );
+  const fullHeight = Math.max(0, parent - (insets?.top ?? 0));
+  const visible = Math.max(0, fullHeight - overlap);
+  const available = keyboardBehavior === 'resize' ? visible : fullHeight;
+  const limit = Math.min(visible, pixels(props.maxHeight ?? '100%', available));
   const heights = snapPoints.map((point) =>
     Math.min(
       limit,
@@ -108,6 +120,10 @@ export function BottomSheet<T>(props: BottomSheetProps<T>) {
         getSnapHeights: () => latest.current.heights,
         animate: (next) => {
           if (next.type === 'open') setOpenedOnce(true);
+          if (next.type === 'close') {
+            const input = TextInput.State.currentlyFocusedInput();
+            if (input && root.current?.contains(input)) Keyboard.dismiss();
+          }
           setMotion(next);
         },
       }),
@@ -125,15 +141,19 @@ export function BottomSheet<T>(props: BottomSheetProps<T>) {
   const measuring =
     needsContent || snapPoints[index] === 'content' || index < 0;
   const viewport = measuring ? limit : target;
+  // A keyboard hide can relayout the host during dismissal. Keep the closing
+  // destination stable so that it cannot restart the outgoing animation.
+  const endHeight = closing ? 0 : target;
+  const ready = closing || (parent > 0 && !needsContent);
   const active = state.isActive && state.status === 'opened';
   const draggingFrom = useSharedValue(0);
 
   useLayoutEffect(() => {
-    if (!motion || (!closing && (!parent || needsContent))) return;
+    if (!motion || !ready) return;
     let cancelled = false;
     const finish = () => {
       if (cancelled) return;
-      motion.complete(target);
+      motion.complete(endHeight);
       if (
         closing &&
         mountBehavior === 'lazy' &&
@@ -147,7 +167,6 @@ export function BottomSheet<T>(props: BottomSheetProps<T>) {
       if (done) scheduleOnRN(finish);
     };
     const { animation } = motion;
-    const endHeight = closing ? 0 : target;
     const endProgress = closing ? 0 : 1;
     if ('duration' in animation) {
       const config = { ...animation, easing: Easing.out(Easing.cubic) };
@@ -173,22 +192,26 @@ export function BottomSheet<T>(props: BottomSheetProps<T>) {
     mountBehavior,
     motion,
     closing,
-    target,
-    parent,
-    needsContent,
+    endHeight,
+    ready,
     animatedHeight,
     progress,
   ]);
 
   useEffect(() => {
-    if (active && !motion && target !== state.height) internal.resize();
-  }, [active, motion, target, state.height, internal]);
+    if (active && !dragging && !motion && target !== state.height)
+      internal.resize();
+  }, [active, dragging, motion, target, state.height, internal]);
 
   useEffect(() => {
     if (!state.isActive) return;
     const subscription = BackHandler.addEventListener(
       'hardwareBackPress',
       () => {
+        if (Keyboard.isVisible()) {
+          Keyboard.dismiss();
+          return true;
+        }
         if (!active) return true;
         if (!dismissOnBackPress) return false;
         internal.dismiss('backPress');
@@ -199,17 +222,18 @@ export function BottomSheet<T>(props: BottomSheetProps<T>) {
   }, [active, state.isActive, dismissOnBackPress, internal]);
 
   useAnimatedReaction(
-    () => parent - animatedHeight.get(),
+    () => parent - animatedHeight.get() - offset.get(),
     (y) => {
       position.set(y);
     },
   );
   const panelStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: -animatedHeight.get() }],
+    transform: [{ translateY: -animatedHeight.get() - offset.get() }],
   }));
   const backdropStyle = useAnimatedStyle(() => ({ opacity: progress.get() }));
 
   function settle(drag: DragEnd) {
+    endDrag();
     const current = internal.store.getSnapshot();
     if (current.status !== 'opened') return;
     const destination = resolveDragTarget(
@@ -227,6 +251,7 @@ export function BottomSheet<T>(props: BottomSheetProps<T>) {
     onActivate: () => {
       'worklet';
       draggingFrom.set(animatedHeight.get());
+      scheduleOnRN(beginDrag);
     },
     onUpdate: (event) => {
       'worklet';
@@ -250,6 +275,7 @@ export function BottomSheet<T>(props: BottomSheetProps<T>) {
 
   return (
     <View
+      ref={root}
       testID="bottom-sheet-root"
       style={base.root}
       pointerEvents={state.isOpen ? 'box-none' : 'none'}
@@ -282,7 +308,10 @@ export function BottomSheet<T>(props: BottomSheetProps<T>) {
             style={[
               base.panel,
               styles?.container,
-              { height: limit, opacity: state.isOpen && target > 0 ? 1 : 0 },
+              {
+                height: limit + overlap,
+                opacity: state.isOpen && target > 0 ? 1 : 0,
+              },
               panelStyle,
             ]}
             pointerEvents={active ? 'auto' : 'none'}
@@ -291,7 +320,7 @@ export function BottomSheet<T>(props: BottomSheetProps<T>) {
               style={{
                 height: hasContentPoint ? undefined : target,
                 maxHeight: viewport || undefined,
-                paddingBottom: insets?.bottom ?? 0,
+                paddingBottom: Math.max(0, (insets?.bottom ?? 0) - overlap),
               }}
               testID="bottom-sheet-content"
               onLayout={(event) => {
