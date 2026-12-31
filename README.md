@@ -12,6 +12,32 @@ Expo [예제 화면](example/Welcome.tsx)에서 **테마 변경**을 누르면 �
 - **300pt** 또는 **60%**를 선택하면 색상 수를 바꿔도 선택한 높이를 유지한다. 짧은 시트에서는 색상 띠의 일부만 보인다. **콘텐츠**로 돌아가면 변경된 높이가 적용된다.
 - 핸들을 끌어 지점 사이를 이동할 수 있다. 콘텐츠가 커지면 **콘텐츠** 지점이 **60%**보다 높아질 수 있다.
 
+## ScrollView와 FlatList 사용하기
+
+**긴 목록에 `snapPoints={['content']}`를 사용하면 시트가 화면의 가용 높이를 가득 채울 수 있다.** `snapPoints`를 생략해도 기본값은 `['content']`다.
+
+- 짧은 목록은 내용에 맞추고 긴 목록만 스크롤하려면 `maxHeight`로 시트 전체 높이를 제한한다. 아래 예제는 가용 높이의 80%까지만 커진다.
+- 항목 수와 관계없이 일정한 높이로 열려면 `snapPoints={['60%']}` 또는 `snapPoints={[360]}`처럼 지정한다.
+
+```tsx
+<BottomSheet controller={sheet} snapPoints={['content']} maxHeight="80%">
+  <FlatList
+    style={{ flexGrow: 0, flexShrink: 1 }}
+    data={items}
+    renderItem={renderItem}
+  />
+</BottomSheet>
+```
+
+`'content'`는 시트 안에 배치된 뷰의 높이를 기준으로 한다. 이때 목록에 `flex: 1`을 주면 높이가 0으로 계산돼 항목이 보이지 않을 수 있다. 위 예제처럼 `ScrollView`와 `FlatList`의 `style`에 `flexGrow: 0`과 `flexShrink: 1`을 지정한다.
+
+### 예제에서 스크롤 확인하기
+
+**스크롤 실험**에서 [ScrollView와 FlatList](example/ScrollDemo.tsx)를 번갈아 선택할 수 있다. 시트는 `snapPoints={[360, '60%', 'content']}`와 `maxHeight={600}`을 사용한다.
+
+- 목록 위의 숫자는 전환 완료 후의 시트 높이와 목록의 `onLayout`에서 측정한 높이다. 핸들, 고정 헤더, 하단 안전 영역은 목록 높이에 포함되지 않는다.
+- 각 지점에서 목록을 위로 밀어 **색상 32**와 **마지막 항목**을 확인한다. 핸들을 끌면 시트 높이가 바뀌고, 목록 안에서 끌면 목록 자체가 스크롤된다.
+
 ## 화면에 시트 선언하기
 
 앱 루트에 [예제](example/App.tsx)처럼 `GestureHandlerRootView`와 `SafeAreaProvider`를 배치한다. 시트는 부모 영역을 덮으므로 화면 컨테이너의 마지막 자식으로 선언한다. 단독 시트에는 `BottomSheetProvider`가 필요 없다.

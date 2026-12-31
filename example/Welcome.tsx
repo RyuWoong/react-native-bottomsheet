@@ -8,6 +8,7 @@ import {
 } from '@ryuwoong/react-native-bottomsheet';
 import { name } from '@ryuwoong/react-native-bottomsheet/package.json';
 
+import { ScrollDemo } from './ScrollDemo';
 import { HeightDemo } from './HeightDemo';
 
 const themes = [
@@ -76,6 +77,7 @@ function ThemePicker({ selected }: { selected: number }) {
 
 export function Welcome() {
   const sheet = useBottomSheet<number>();
+  const scroll = useBottomSheet();
   const heights = useBottomSheet();
   const [selected, setSelected] = useState(0);
   const theme = themes[selected];
@@ -121,12 +123,21 @@ export function Welcome() {
           <Text style={styles.demoTitle}>시트 높이 실험</Text>
           <Text style={styles.secondary}>300pt · 콘텐츠 · 60% ›</Text>
         </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => void scroll.open()}
+          style={({ pressed }) => [styles.demo, pressed && styles.pressed]}
+        >
+          <Text style={styles.demoTitle}>스크롤 실험</Text>
+          <Text style={styles.secondary}>ScrollView · FlatList ›</Text>
+        </Pressable>
         <Text style={styles.footer}>{name}</Text>
       </SafeAreaView>
       <BottomSheet controller={sheet}>
         <ThemePicker selected={selected} />
       </BottomSheet>
       <HeightDemo sheet={heights} />
+      <ScrollDemo sheet={scroll} />
     </View>
   );
 }

@@ -9,6 +9,7 @@ import {
 } from 'react';
 import {
   BackHandler,
+  PixelRatio,
   Pressable,
   StyleSheet,
   View,
@@ -117,7 +118,13 @@ export function BottomSheet<T>(props: BottomSheetProps<T>) {
     motion && motion.type !== 'close' ? motion.index : state.currentIndex;
   const target = heights[index] ?? 0;
   const closing = motion?.type === 'close';
-  const needsContent = snapPoints[index] === 'content' && content === undefined;
+  const hasContentPoint = snapPoints.includes('content');
+  const needsContent = hasContentPoint && content === undefined;
+  // Measure once at the full limit for mixed snap points. After that the
+  // viewport must fit the selected point, even when 'content' is also listed.
+  const measuring =
+    needsContent || snapPoints[index] === 'content' || index < 0;
+  const viewport = measuring ? limit : target;
   const active = state.isActive && state.status === 'opened';
   const draggingFrom = useSharedValue(0);
 
@@ -282,12 +289,22 @@ export function BottomSheet<T>(props: BottomSheetProps<T>) {
           >
             <View
               style={{
-                height: snapPoints.includes('content') ? undefined : target,
-                maxHeight: limit || undefined,
+                height: hasContentPoint ? undefined : target,
+                maxHeight: viewport || undefined,
                 paddingBottom: insets?.bottom ?? 0,
               }}
               testID="bottom-sheet-content"
-              onLayout={(event) => setContent(event.nativeEvent.layout.height)}
+              onLayout={(event) => {
+                if (!hasContentPoint) return;
+                const measured = event.nativeEvent.layout.height;
+                // A clipped viewport does not reveal the natural content height.
+                if (
+                  measuring ||
+                  PixelRatio.getPixelSizeForLayoutSize(measured) <
+                    PixelRatio.getPixelSizeForLayoutSize(viewport)
+                )
+                  setContent(measured);
+              }}
             >
               {handle !== false && (
                 <GestureDetector gesture={pan}>

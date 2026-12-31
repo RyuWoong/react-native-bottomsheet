@@ -52,14 +52,34 @@ test('콘텐츠 높이와 고정·비율 지점을 오가며 최신 측정값과
   await fireEvent.press(screen.getByText('300pt'));
   expect(await screen.findByText('300 pt')).toBeTruthy();
   await fireEvent.press(screen.getByLabelText('색상 삭제'));
-  await layout('bottom-sheet-content', 390);
+  await layout('bottom-sheet-content', 300);
   expect(screen.getByText('300 pt')).toBeTruthy();
   await fireEvent.press(screen.getByText('60%'));
   expect(await screen.findByText('480 pt')).toBeTruthy();
+  await layout('bottom-sheet-content', 390);
   await fireEvent.press(screen.getByText('콘텐츠'));
   expect(await screen.findByText('390 pt')).toBeTruthy();
   await layout('bottom-sheet-content', 710);
   expect(await screen.findByText('600 pt')).toBeTruthy();
   await layout('bottom-sheet-content', 326);
   expect(await screen.findByText('326 pt')).toBeTruthy();
+});
+
+test('혼합 지점은 목록 영역을 현재 높이로 제한하고 콘텐츠 지점의 측정값은 보존한다', async () => {
+  await render(<Welcome />);
+  await layout('bottom-sheet-root', 800);
+  await fireEvent.press(screen.getByText('스크롤 실험'));
+  await layout('bottom-sheet-content', 600);
+  const viewport = () => screen.getByTestId('bottom-sheet-content');
+  expect(await screen.findByText(/시트 360pt/)).toBeTruthy();
+  expect(viewport()).toHaveStyle({ maxHeight: 360 });
+  await layout('bottom-sheet-content', 360);
+  await fireEvent.press(screen.getByText('FlatList'));
+  await fireEvent.press(screen.getByText('60%'));
+  expect(await screen.findByText(/시트 480pt/)).toBeTruthy();
+  expect(viewport()).toHaveStyle({ maxHeight: 480 });
+  await layout('bottom-sheet-content', 480);
+  await fireEvent.press(screen.getByText('콘텐츠'));
+  expect(await screen.findByText(/시트 600pt/)).toBeTruthy();
+  expect(viewport()).toHaveStyle({ maxHeight: 600 });
 });
