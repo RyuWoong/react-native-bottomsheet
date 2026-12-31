@@ -16,9 +16,33 @@ Expo [예제 화면](example/Welcome.tsx)에서 **테마 변경**을 누르면 �
 
 - **콘텐츠**에서 ＋ 또는 −를 누르면 색상 한 줄당 64pt씩 높이가 바뀐다. 최대 높이는 600pt이며 화면의 가용 높이를 넘지 않는다.
 - **300pt** 또는 **60%**를 선택하면 색상 수를 바꿔도 선택한 높이를 유지한다. 짧은 시트에서는 색상 띠의 일부만 보인다. **콘텐츠**로 돌아가면 변경된 높이가 적용된다.
+- **300pt**에서 색상을 늘리고 **최대**를 누르면 `expand()`가 최신 측정값을 기준으로 가장 높은 지점을 선택한다.
 - 핸들을 끌어 지점 사이를 이동할 수 있다. 콘텐츠가 커지면 **콘텐츠** 지점이 **60%**보다 높아질 수 있다.
 
+## 콘텐츠 높이 측정 방식
+
+`'content'`가 포함되면 기본값은 `contentSizing="natural"`이다. 고정 높이나 비율 지점에 머물러도 가용 높이와 `maxHeight` 범위에서 콘텐츠가 얼마나 커졌는지 계속 측정한다. `'content'`가 없으면 자동으로 `viewport`를 적용한다.
+
 ## ScrollView와 FlatList 사용하기
+
+목록에 `'content'`와 다른 지점을 함께 쓰면 **`contentSizing="viewport"`를 지정한다.** 작은 지점에서도 목록이 현재 시트 안에서 스크롤되므로 마지막 항목까지 볼 수 있다. 예를 들면 다음과 같다.
+
+```tsx
+<BottomSheet
+  controller={sheet}
+  snapPoints={[360, '60%', 'content']}
+  contentSizing="viewport"
+  maxHeight={600}
+>
+  <FlatList
+    style={{ flexGrow: 0, flexShrink: 1 }}
+    data={items}
+    renderItem={renderItem}
+  />
+</BottomSheet>
+```
+
+이 모드에서는 작은 지점에 가려진 콘텐츠가 얼마나 더 커졌는지 알 수 없다. `'content'`로 이동하면 상한까지 다시 측정한다.
 
 **긴 목록에 `snapPoints={['content']}`를 사용하면 시트가 화면의 가용 높이를 가득 채울 수 있다.** `snapPoints`를 생략해도 기본값은 `['content']`다.
 

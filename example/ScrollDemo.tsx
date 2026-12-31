@@ -29,7 +29,12 @@ export function ScrollDemo({
   onNavigate?: () => void;
 }) {
   return (
-    <BottomSheet controller={sheet} snapPoints={points} maxHeight={600}>
+    <BottomSheet
+      controller={sheet}
+      snapPoints={points}
+      contentSizing="viewport"
+      maxHeight={600}
+    >
       <ScrollContent onNavigate={onNavigate} />
     </BottomSheet>
   );

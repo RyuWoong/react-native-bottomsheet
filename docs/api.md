@@ -2,7 +2,7 @@
 
 [요구사항](requirements.md) · [아키텍처](architecture.md) · [동작 정책](behavior.md) · [로드맵](roadmap.md)
 
-화면 내 스택과 단독 시트는 구현되어 있다. 전역 시트와 Provider 관련 예시는 설계안이다. 개발용 패키지는 `@ryuwoong/react-native-bottomsheet`이며 예시에서는 import를 생략했다. 예시의 상품 타입과 콘텐츠 컴포넌트는 앱에서 제공한다.
+개발용 패키지는 `@ryuwoong/react-native-bottomsheet`이며 예시에서는 import를 생략했다. 예시의 상품 타입과 콘텐츠 컴포넌트는 앱에서 제공한다.
 
 ## 화면 포커스
 
@@ -58,11 +58,23 @@ function ProductScreen() {
 
 별도 컴포넌트나 Fragment 안에 선언한 `BottomSheet`도 가장 가까운 `BottomSheetStack`에 자동으로 등록된다. 스택 밖에 선언한 시트는 독립적으로 동작한다. 앱에서 별도로 등록 함수를 호출할 필요는 없다.
 
+### 콘텐츠 측정
+
+화면 내 시트의 `contentSizing` prop과 전역 `open`의 두 번째 인자에 같은 옵션을 사용할 수 있다.
+
+| 설정 | 측정 방식 |
+| --- | --- |
+| `natural` (기본값) | 선택한 지점과 무관하게 가용 높이와 `maxHeight` 범위에서 자연 높이를 측정한다. |
+| `viewport` | 고정·비율 지점에서는 해당 높이 안에 콘텐츠를 배치한다. 혼합 지점에 ScrollView나 FlatList를 넣을 때 사용한다. |
+
+`snapPoints`에 `'content'`가 없으면 설정과 관계없이 `viewport`를 사용한다. `snapPoints`를 생략하면 기본값이 `['content']`이므로 `natural`이 적용된다. [목록 예제](../README.md#scrollview와-flatlist-사용하기)
+
 ### Controller
 
 ```ts
 type BottomSheetTransition = 'push' | 'switch' | 'morph';
 type SnapPoint = number | `${number}%` | 'content';
+type ContentSizing = 'natural' | 'viewport';
 type MountBehavior = 'always' | 'lazy' | 'keepMounted';
 type KeyboardBehavior = 'interactive' | 'resize' | 'none';
 

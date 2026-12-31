@@ -32,7 +32,12 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
-import type { KeyboardBehavior, MountBehavior, SnapPoint } from '../index';
+import type {
+  ContentSizing,
+  KeyboardBehavior,
+  MountBehavior,
+  SnapPoint,
+} from '../index';
 import type { SheetConfig, SheetMotion } from './createSheetController';
 import { type BottomSheetController, sheetInternals } from './useBottomSheet';
 import { resolveDragTarget, type DragEnd } from './resolveDragTarget';
@@ -58,6 +63,7 @@ type Styles = Partial<
 export type BottomSheetProps<T = void> = SheetConfig & {
   controller: BottomSheetController<T>;
   children: ReactNode;
+  contentSizing?: ContentSizing;
   keyboardBehavior?: KeyboardBehavior;
   mountBehavior?: MountBehavior;
   maxHeight?: Exclude<SnapPoint, 'content'>;
@@ -82,6 +88,7 @@ export function BottomSheet<T>(props: BottomSheetProps<T>) {
   const {
     controller,
     children,
+    contentSizing = 'natural',
     keyboardBehavior = defaults.keyboardBehavior ?? 'interactive',
     mountBehavior = defaults.mountBehavior ?? 'lazy',
     handle = defaults.handle ?? true,
@@ -182,11 +189,15 @@ export function BottomSheet<T>(props: BottomSheetProps<T>) {
   const closing = motion?.type === 'close';
   const hasContentPoint = snapPoints.includes('content');
   const needsContent = hasContentPoint && content === undefined;
-  // Measure once at the full limit for mixed snap points. After that the
-  // viewport must fit the selected point, even when 'content' is also listed.
-  const measuring =
-    needsContent || snapPoints[index] === 'content' || index < 0;
-  const viewport = measuring ? limit : target;
+  // The root clips the translated panel. Natural content can therefore keep
+  // measuring up to the sheet limit even when a smaller point is visible.
+  const measureAtLimit =
+    hasContentPoint &&
+    (contentSizing === 'natural' ||
+      needsContent ||
+      snapPoints[index] === 'content' ||
+      index < 0);
+  const layoutLimit = measureAtLimit ? limit : target;
   // A keyboard hide can relayout the host during dismissal. Keep the closing
   // destination stable so that it cannot restart the outgoing animation.
   const endHeight = closing ? 0 : target;
@@ -364,7 +375,7 @@ export function BottomSheet<T>(props: BottomSheetProps<T>) {
             <View
               style={{
                 height: hasContentPoint ? undefined : target,
-                maxHeight: viewport || undefined,
+                maxHeight: layoutLimit || undefined,
                 paddingBottom: Math.max(0, (insets?.bottom ?? 0) - overlap),
               }}
               ref={contentRef}
@@ -374,9 +385,9 @@ export function BottomSheet<T>(props: BottomSheetProps<T>) {
                 const measured = event.nativeEvent.layout.height;
                 // A clipped viewport does not reveal the natural content height.
                 if (
-                  measuring ||
+                  measureAtLimit ||
                   PixelRatio.getPixelSizeForLayoutSize(measured) <
-                    PixelRatio.getPixelSizeForLayoutSize(viewport)
+                    PixelRatio.getPixelSizeForLayoutSize(layoutLimit)
                 )
                   setContent(measured);
               }}

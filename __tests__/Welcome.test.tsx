@@ -52,11 +52,10 @@ test('콘텐츠 높이와 고정·비율 지점을 오가며 최신 측정값과
   await fireEvent.press(screen.getByText('300pt'));
   expect(await screen.findByText('300 pt')).toBeTruthy();
   await fireEvent.press(screen.getByLabelText('색상 삭제'));
-  await layout('bottom-sheet-content', 300);
+  await layout('bottom-sheet-content', 390);
   expect(screen.getByText('300 pt')).toBeTruthy();
   await fireEvent.press(screen.getByText('60%'));
   expect(await screen.findByText('480 pt')).toBeTruthy();
-  await layout('bottom-sheet-content', 390);
   await fireEvent.press(screen.getByText('콘텐츠'));
   expect(await screen.findByText('390 pt')).toBeTruthy();
   await layout('bottom-sheet-content', 710);
@@ -82,4 +81,38 @@ test('혼합 지점은 목록 영역을 현재 높이로 제한하고 콘텐츠 
   await fireEvent.press(screen.getByText('콘텐츠'));
   expect(await screen.findByText(/시트 600pt/)).toBeTruthy();
   expect(viewport()).toHaveStyle({ maxHeight: 600 });
+});
+
+test('고정 높이에서 커진 콘텐츠가 비율 지점을 넘으면 expand는 콘텐츠로 이동한다', async () => {
+  await render(<Welcome />);
+  await layout('bottom-sheet-root', 800);
+  await fireEvent.press(screen.getByText('시트 높이 실험'));
+  await layout('bottom-sheet-content', 390);
+  expect(await screen.findByText('390 pt')).toBeTruthy();
+  await fireEvent.press(screen.getByText('300pt'));
+  expect(await screen.findByText('300 pt')).toBeTruthy();
+  expect(screen.getByTestId('bottom-sheet-content')).toHaveStyle({
+    maxHeight: 600,
+  });
+  await fireEvent.press(screen.getByLabelText('색상 추가'));
+  await layout('bottom-sheet-content', 454);
+  await fireEvent.press(screen.getByLabelText('색상 추가'));
+  await layout('bottom-sheet-content', 518);
+  expect(screen.getByText('300 pt')).toBeTruthy();
+  await fireEvent.press(screen.getByText('최대'));
+  expect(await screen.findByText('518 pt')).toBeTruthy();
+  expect(
+    screen.getByRole('button', { name: '콘텐츠', selected: true }),
+  ).toBeTruthy();
+});
+
+test('content가 없으면 콘텐츠 측정 없이 선택한 비율로 표시 영역을 정한다', async () => {
+  await render(<Welcome />);
+  await layout('bottom-sheet-root', 800);
+  await fireEvent.press(screen.getByText('키보드 실험'));
+  expect(await screen.findByText('50% · 400pt')).toBeTruthy();
+  expect(screen.getByTestId('bottom-sheet-content')).toHaveStyle({
+    height: 400,
+    maxHeight: 400,
+  });
 });

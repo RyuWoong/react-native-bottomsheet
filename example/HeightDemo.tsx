@@ -47,6 +47,13 @@ function HeightControls() {
         </Text>
         <Pressable
           accessibilityRole="button"
+          onPress={() => sheet.expand()}
+          hitSlop={{ top: 10, bottom: 10 }}
+        >
+          <Text style={styles.link}>최대</Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
           onPress={() => sheet.close()}
           hitSlop={10}
         >
