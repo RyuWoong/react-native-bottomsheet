@@ -10,6 +10,7 @@ import Animated, {
   useAnimatedStyle,
 } from 'react-native-reanimated';
 import type { BottomSheetTransition } from '../index';
+import { useScreenFocus } from '../sheet/BottomSheetScreen';
 import { sheetInternals } from '../sheet/useBottomSheet';
 import {
   createStack,
@@ -60,6 +61,7 @@ function StackBackdrop({
   top: StackEntry;
   previous?: StackEntry;
 }) {
+  const focused = useScreenFocus();
   const internal = top.sheet[sheetInternals];
   const progress = internal.values.progress;
   const before = backdropStyle(previous);
@@ -84,7 +86,7 @@ function StackBackdrop({
         accessibilityLabel="배경"
         accessibilityRole="button"
         style={StyleSheet.absoluteFill}
-        disabled={moving || !dismiss}
+        disabled={!focused || moving || !dismiss}
         onPress={() => {
           if (internal.store.getSnapshot().status === 'opened')
             internal.dismiss('backdrop');
@@ -99,6 +101,7 @@ export function BottomSheetStack({
   controller,
   transition = 'push',
 }: BottomSheetStackProps) {
+  const focused = useScreenFocus();
   const local = useBottomSheetStack();
   const store = (controller ?? local)[stackInternals];
   const entries = useSyncExternalStore(
@@ -111,8 +114,10 @@ export function BottomSheetStack({
     <StackContext.Provider value={{ store, entries, transition }}>
       <View
         style={StyleSheet.absoluteFill}
-        pointerEvents="box-none"
-        accessibilityViewIsModal={top?.backdrop.visible ?? false}
+        pointerEvents={focused ? 'box-none' : 'none'}
+        accessibilityElementsHidden={!focused}
+        importantForAccessibility={focused ? 'auto' : 'no-hide-descendants'}
+        accessibilityViewIsModal={focused && !!top?.backdrop.visible}
       >
         {top && <StackBackdrop top={top} previous={entries.at(-2)} />}
         {children}

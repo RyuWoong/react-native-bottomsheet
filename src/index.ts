@@ -29,3 +29,7 @@ export type {
   BottomSheetStackController,
   BottomSheetStackState,
 } from './stack/createStack';
+export {
+  BottomSheetScreen,
+  type BottomSheetScreenProps,
+} from './sheet/BottomSheetScreen';

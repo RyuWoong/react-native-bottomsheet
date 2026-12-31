@@ -38,6 +38,7 @@ import { type BottomSheetController, sheetInternals } from './useBottomSheet';
 import { resolveDragTarget, type DragEnd } from './resolveDragTarget';
 import { SheetContext } from './useBottomSheetContext';
 import { useBottomSheetState } from './useBottomSheetState';
+import { useScreenFocus } from './BottomSheetScreen';
 import { useSheetKeyboard } from './useSheetKeyboard';
 import { StackContext } from '../stack/BottomSheetStack';
 import { useStackLayer } from '../stack/useStackLayer';
@@ -86,6 +87,9 @@ export function BottomSheet<T>(props: BottomSheetProps<T>) {
   const stack = useContext(StackContext);
   const store = stack?.store;
   const state = useBottomSheetState(controller);
+  const focused = useScreenFocus();
+  // Navigation focus gates input, not stack membership or the open request.
+  const receivesInput = focused && state.isActive;
   const internal = controller[sheetInternals];
   const { progress, animatedHeight, position } = internal.values;
   const insets = useContext(SafeAreaInsetsContext);
@@ -103,9 +107,16 @@ export function BottomSheet<T>(props: BottomSheetProps<T>) {
     mountBehavior === 'always' ||
     (mountBehavior === 'keepMounted' && openedOnce);
   const root = useRef<ComponentRef<typeof View>>(null);
+  const dismissOwnKeyboard = useCallback(() => {
+    const input = TextInput.State.currentlyFocusedInput();
+    if (input && root.current?.contains(input)) Keyboard.dismiss();
+  }, []);
+  useLayoutEffect(() => {
+    if (!focused && state.isActive) dismissOwnKeyboard();
+  }, [focused, state.isActive, dismissOwnKeyboard]);
   const { overlap, offset, dragging, beginDrag, endDrag } = useSheetKeyboard(
     root,
-    state.isActive,
+    receivesInput,
     keyboardBehavior,
     parent,
   );
@@ -129,9 +140,9 @@ export function BottomSheet<T>(props: BottomSheetProps<T>) {
     ...props,
     transition: props.transition ?? stack?.transition,
   };
-  const latest = useRef({ config, heights, presentation });
+  const latest = useRef({ config, heights, presentation, receivesInput });
   useLayoutEffect(() => {
-    latest.current = { config, heights, presentation };
+    latest.current = { config, heights, presentation, receivesInput };
     store?.updateBackdrop(controller, presentation);
   });
   useLayoutEffect(
@@ -147,14 +158,11 @@ export function BottomSheet<T>(props: BottomSheetProps<T>) {
         getSnapHeights: () => latest.current.heights,
         animate: (next) => {
           if (next.type === 'open') setOpenedOnce(true);
-          if (next.type === 'close') {
-            const input = TextInput.State.currentlyFocusedInput();
-            if (input && root.current?.contains(input)) Keyboard.dismiss();
-          }
+          if (next.type === 'close') dismissOwnKeyboard();
           setMotion(next);
         },
       }),
-    [internal, controller, store],
+    [internal, controller, store, dismissOwnKeyboard],
   );
 
   const index =
@@ -172,7 +180,7 @@ export function BottomSheet<T>(props: BottomSheetProps<T>) {
   // destination stable so that it cannot restart the outgoing animation.
   const endHeight = closing ? 0 : target;
   const ready = closing || (parent > 0 && !needsContent);
-  const active = state.isActive && state.status === 'opened';
+  const active = receivesInput && state.status === 'opened';
   const draggingFrom = useSharedValue(0);
 
   useLayoutEffect(() => {
@@ -215,8 +223,8 @@ export function BottomSheet<T>(props: BottomSheetProps<T>) {
       internal.resize();
   }, [active, dragging, motion, target, state.height, internal]);
 
-  useEffect(() => {
-    if (!state.isActive) return;
+  useLayoutEffect(() => {
+    if (!receivesInput) return;
     const subscription = BackHandler.addEventListener(
       'hardwareBackPress',
       () => {
@@ -231,7 +239,7 @@ export function BottomSheet<T>(props: BottomSheetProps<T>) {
       },
     );
     return () => subscription.remove();
-  }, [active, state.isActive, dismissOnBackPress, internal]);
+  }, [active, receivesInput, dismissOnBackPress, internal]);
 
   const { lift, panelStyle, dimStyle, dim, zIndex } = useStackLayer(
     stack?.entries,
@@ -246,10 +254,18 @@ export function BottomSheet<T>(props: BottomSheetProps<T>) {
   );
   const backdropStyle = useAnimatedStyle(() => ({ opacity: progress.get() }));
 
+  function startDrag() {
+    if (latest.current.receivesInput) beginDrag();
+  }
   function settle(drag: DragEnd) {
     endDrag();
     const current = internal.store.getSnapshot();
     if (current.status !== 'opened') return;
+    // A worklet can deliver its final event after the screen lost focus.
+    if (!latest.current.receivesInput) {
+      internal.settleDrag(current.currentIndex, 0);
+      return;
+    }
     const destination = resolveDragTarget(
       heights,
       current.currentIndex,
@@ -265,7 +281,7 @@ export function BottomSheet<T>(props: BottomSheetProps<T>) {
     onActivate: () => {
       'worklet';
       draggingFrom.set(animatedHeight.get());
-      scheduleOnRN(beginDrag);
+      scheduleOnRN(startDrag);
     },
     onUpdate: (event) => {
       'worklet';
@@ -292,13 +308,14 @@ export function BottomSheet<T>(props: BottomSheetProps<T>) {
       ref={root}
       testID="bottom-sheet-root"
       style={[base.root, stack && { zIndex }]}
-      pointerEvents={state.isActive ? 'box-none' : 'none'}
-      onLayout={(event) => setParent(event.nativeEvent.layout.height)}
-      accessibilityViewIsModal={!stack && backdrop && state.isActive}
-      accessibilityElementsHidden={!state.isActive}
-      importantForAccessibility={
-        state.isActive ? 'auto' : 'no-hide-descendants'
-      }
+      pointerEvents={receivesInput ? 'box-none' : 'none'}
+      onLayout={(event) => {
+        const height = event.nativeEvent.layout.height;
+        if (height > 0) setParent(height);
+      }}
+      accessibilityViewIsModal={!stack && backdrop && receivesInput}
+      accessibilityElementsHidden={!receivesInput}
+      importantForAccessibility={receivesInput ? 'auto' : 'no-hide-descendants'}
     >
       {!stack && state.isOpen && backdrop && (
         <Animated.View

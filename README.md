@@ -52,6 +52,29 @@ Expo [예제 화면](example/Welcome.tsx)에서 **테마 변경**을 누르면 �
 
 React Native의 기본 `Keyboard` 이벤트를 사용한다. Android에서는 키보드 표시·숨김 완료 시점에 맞춰 보정하므로 키보드와 시트가 동시에 움직이지 않을 수 있다. 입력 폼이 남은 공간보다 길면 앱에서 스크롤 영역을 제공한다.
 
+## 내비게이션 화면에 연결하기
+
+이전 화면을 마운트한 채 다음 화면을 여는 앱에서는 화면마다 `BottomSheetScreen`에 포커스를 전달한다. [Expo 예제](example/App.tsx)는 React Navigation의 `useIsFocused()`를 사용한다. 라이브러리 자체에는 내비게이션 패키지 의존성이 없다.
+
+```tsx
+import { useIsFocused } from '@react-navigation/native';
+import { BottomSheetScreen } from '@ryuwoong/react-native-bottomsheet';
+
+function OrderScreen() {
+  const focused = useIsFocused();
+  return (
+    <BottomSheetScreen focused={focused}>
+      <OrderContent />
+    </BottomSheetScreen>
+  );
+}
+```
+
+`OrderContent` 아래에 선언한 단독 시트와 스택에 모두 적용된다. 화면이 가려지면 입력 처리를 중단하고 시트 상태와 `open()`의 Promise를 유지한다. 포커스가 바뀔 때 시트를 조건부로 제거하면 언마운트로 처리되므로 마운트를 유지한다. 화면 전환이 없는 곳에서는 래퍼를 생략할 수 있다.
+
+- **스택 실험**에서 수량을 바꾸고 쿠폰 선택 → 다음 화면 열기를 누른다. Android에서 새 화면의 시트를 연 뒤 Back을 누르면 새 시트가 닫힌다. 한 번 더 누르면 이전 화면의 쿠폰 선택으로 돌아간다.
+- **스크롤 실험**에서 지점을 바꾸고 목록을 움직인 뒤 다음 화면을 열었다가 돌아오면 스냅 지점과 스크롤 위치를 확인할 수 있다.
+
 ## 화면 안에서 시트 쌓기
 
 [스택 실험](example/StackDemo.tsx)에서 주문 수량을 바꾸고 쿠폰 목록을 연다. 쿠폰을 선택하면 주문 옵션의 수량은 유지되고 할인율만 바뀐다. 상세 화면에서는 중간 시트만 닫거나 첫 시트로 돌아갈 수 있다.

@@ -77,7 +77,7 @@ function ThemePicker({ selected }: { selected: number }) {
   );
 }
 
-export function Welcome() {
+export function Welcome({ onNavigate }: { onNavigate?: () => void }) {
   const sheet = useBottomSheet<number>();
   const options = useBottomSheet();
   const keyboard = useBottomSheet();
@@ -157,9 +157,9 @@ export function Welcome() {
         <ThemePicker selected={selected} />
       </BottomSheet>
       <HeightDemo sheet={heights} />
-      <ScrollDemo sheet={scroll} />
+      <ScrollDemo sheet={scroll} onNavigate={onNavigate} />
       <KeyboardDemo sheet={keyboard} />
-      <StackDemo sheet={options} />
+      <StackDemo sheet={options} onNavigate={onNavigate} />
     </View>
   );
 }

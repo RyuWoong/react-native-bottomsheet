@@ -90,7 +90,13 @@ function Options({
   );
 }
 
-export function StackDemo({ sheet }: { sheet: BottomSheetController }) {
+export function StackDemo({
+  sheet,
+  onNavigate,
+}: {
+  sheet: BottomSheetController;
+  onNavigate?: () => void;
+}) {
   const stack = useBottomSheetStack();
   const coupon = useBottomSheet<number>();
   const detail = useBottomSheet();
@@ -111,6 +117,7 @@ export function StackDemo({ sheet }: { sheet: BottomSheetController }) {
             primary
           />
           <Action label="쿠폰 상세 보기" onPress={() => void detail.open()} />
+          {onNavigate && <Action label="다음 화면 열기" onPress={onNavigate} />}
           <Action label="뒤로" onPress={() => stack.pop()} />
         </View>
       </BottomSheet>

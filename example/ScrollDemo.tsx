@@ -21,10 +21,16 @@ const rows = Array.from({ length: 32 }, (_, i) =>
   String(i + 1).padStart(2, '0'),
 );
 
-export function ScrollDemo({ sheet }: { sheet: BottomSheetController }) {
+export function ScrollDemo({
+  sheet,
+  onNavigate,
+}: {
+  sheet: BottomSheetController;
+  onNavigate?: () => void;
+}) {
   return (
     <BottomSheet controller={sheet} snapPoints={points} maxHeight={600}>
-      <ScrollContent />
+      <ScrollContent onNavigate={onNavigate} />
     </BottomSheet>
   );
 }
@@ -44,7 +50,7 @@ function Row({ item }: { item: string }) {
   );
 }
 
-function ScrollContent() {
+function ScrollContent({ onNavigate }: { onNavigate?: () => void }) {
   const sheet = useBottomSheetContext();
   const { height, currentIndex } = useBottomSheetState(sheet);
   const [mode, setMode] = useState<(typeof modes)[number]>('ScrollView');
@@ -95,9 +101,20 @@ function ScrollContent() {
             </Pressable>
           ))}
         </View>
-        <Text style={styles.info}>
-          시트 {Math.round(height)}pt · 목록 {viewport}pt · 총 {rows.length}개
-        </Text>
+        <View style={styles.tabs}>
+          <Text style={styles.info}>
+            시트 {Math.round(height)}pt · 목록 {viewport}pt · 총 {rows.length}개
+          </Text>
+          {onNavigate && (
+            <Pressable
+              accessibilityRole="button"
+              hitSlop={8}
+              onPress={onNavigate}
+            >
+              <Text style={[styles.info, styles.active]}>다음 화면</Text>
+            </Pressable>
+          )}
+        </View>
       </View>
       {mode === 'ScrollView' ? (
         <ScrollView {...props}>

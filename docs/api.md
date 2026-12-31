@@ -4,6 +4,10 @@
 
 화면 내 스택과 단독 시트는 구현되어 있다. 전역 시트와 Provider 관련 예시는 설계안이다. 개발용 패키지는 `@ryuwoong/react-native-bottomsheet`이며 예시에서는 import를 생략했다. 예시의 상품 타입과 콘텐츠 컴포넌트는 앱에서 제공한다.
 
+## 화면 포커스
+
+`<BottomSheetScreen focused={isFocused}>`로 해당 화면의 시트와 스택을 감싼다. `focused`는 내비게이터가 제공하는 현재 화면의 포커스 여부다. 이 컴포넌트는 별도 View를 만들지 않는다. 생략하면 포커스가 있다고 간주하고, 여러 번 감싸면 모든 상위 화면에 포커스가 있을 때만 입력을 받는다. [React Navigation 연결 예제](../README.md#내비게이션-화면에-연결하기)
+
 ## 화면 내 시트와 스택
 
 ```tsx
