@@ -8,6 +8,7 @@ import {
 } from '@ryuwoong/react-native-bottomsheet';
 import { name } from '@ryuwoong/react-native-bottomsheet/package.json';
 
+import { StackDemo } from './StackDemo';
 import { KeyboardDemo } from './KeyboardDemo';
 import { ScrollDemo } from './ScrollDemo';
 import { HeightDemo } from './HeightDemo';
@@ -78,6 +79,7 @@ function ThemePicker({ selected }: { selected: number }) {
 
 export function Welcome() {
   const sheet = useBottomSheet<number>();
+  const options = useBottomSheet();
   const keyboard = useBottomSheet();
   const scroll = useBottomSheet();
   const heights = useBottomSheet();
@@ -141,6 +143,14 @@ export function Welcome() {
           <Text style={styles.demoTitle}>키보드 실험</Text>
           <Text style={styles.secondary}>입력창 위치와 높이 ›</Text>
         </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => void options.open()}
+          style={({ pressed }) => [styles.demo, pressed && styles.pressed]}
+        >
+          <Text style={styles.demoTitle}>스택 실험</Text>
+          <Text style={styles.secondary}>Push · Switch · Morph ›</Text>
+        </Pressable>
         <Text style={styles.footer}>{name}</Text>
       </SafeAreaView>
       <BottomSheet controller={sheet}>
@@ -149,6 +159,7 @@ export function Welcome() {
       <HeightDemo sheet={heights} />
       <ScrollDemo sheet={scroll} />
       <KeyboardDemo sheet={keyboard} />
+      <StackDemo sheet={options} />
     </View>
   );
 }
@@ -221,7 +232,7 @@ const styles = StyleSheet.create({
   },
   buttonText: { color: 'white', fontSize: 16, fontWeight: '600' },
   demo: {
-    marginTop: 18,
+    marginTop: 12,
     padding: 16,
     flexDirection: 'row',
     alignItems: 'center',

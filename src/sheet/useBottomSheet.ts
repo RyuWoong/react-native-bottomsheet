@@ -40,6 +40,12 @@ function createBinding<T>(
     createSheetController<T>({
       getConfig: () => renderer?.runtime.getConfig() ?? {},
       getSnapHeights: () => renderer?.runtime.getSnapHeights() ?? [],
+      enter: (transition) => renderer?.runtime.enter?.(transition),
+      exit() {
+        animatedHeight.set(0);
+        progress.set(0);
+        renderer?.runtime.exit?.();
+      },
       animate(motion) {
         if (renderer) return renderer.runtime.animate(motion);
         // Without a mounted view there is no layout or animation to wait for.

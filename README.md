@@ -52,6 +52,45 @@ Expo [예제 화면](example/Welcome.tsx)에서 **테마 변경**을 누르면 �
 
 React Native의 기본 `Keyboard` 이벤트를 사용한다. Android에서는 키보드 표시·숨김 완료 시점에 맞춰 보정하므로 키보드와 시트가 동시에 움직이지 않을 수 있다. 입력 폼이 남은 공간보다 길면 앱에서 스크롤 영역을 제공한다.
 
+## 화면 안에서 시트 쌓기
+
+[스택 실험](example/StackDemo.tsx)에서 주문 수량을 바꾸고 쿠폰 목록을 연다. 쿠폰을 선택하면 주문 옵션의 수량은 유지되고 할인율만 바뀐다. 상세 화면에서는 중간 시트만 닫거나 첫 시트로 돌아갈 수 있다.
+
+```tsx
+import { Button } from 'react-native';
+import {
+  BottomSheet,
+  BottomSheetStack,
+  useBottomSheet,
+  useBottomSheetStack,
+} from '@ryuwoong/react-native-bottomsheet';
+
+function OrderSheets() {
+  const stack = useBottomSheetStack();
+  const options = useBottomSheet();
+  const coupon = useBottomSheet<number>();
+
+  return (
+    <>
+      <Button title="주문 옵션" onPress={() => void options.open()} />
+      <BottomSheetStack controller={stack} transition="push">
+        <BottomSheet controller={options}>
+          <Button title="쿠폰 선택" onPress={() => void coupon.open()} />
+        </BottomSheet>
+        <BottomSheet controller={coupon} transition="morph">
+          <Button title="10% 적용" onPress={() => coupon.close(10)} />
+          <Button title="모두 닫기" onPress={() => stack.closeAll()} />
+        </BottomSheet>
+      </BottomSheetStack>
+    </>
+  );
+}
+```
+
+- 시트는 가장 가까운 스택에 속한다. 스택 명령이나 상태가 필요 없으면 `controller`를 생략할 수 있다. 스택 밖에 선언한 시트는 독립적으로 동작한다.
+- 기본 전환은 `push`다. `coupon.open({ transition: 'switch' })`처럼 호출하면 그때만 시트와 스택의 설정을 덮어쓴다. 닫을 때는 열 때 사용한 전환을 역재생한다.
+- `useBottomSheetStackState(stack)`으로 `size`, `top`, `isEmpty`, `canGoBack`을 구독한다. [스택 제어](docs/api.md#스택-제어와-상태-구독)에서 여러 장을 닫는 명령을 확인할 수 있다.
+
 ## 화면에 시트 선언하기
 
 앱 루트에 [예제](example/App.tsx)처럼 `GestureHandlerRootView`와 `SafeAreaProvider`를 배치한다. 시트는 부모 영역을 덮으므로 화면 컨테이너의 마지막 자식으로 선언한다. 단독 시트에는 `BottomSheetProvider`가 필요 없다.

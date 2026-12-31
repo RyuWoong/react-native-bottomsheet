@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useContext,
   useEffect,
   useLayoutEffect,
@@ -38,6 +39,8 @@ import { resolveDragTarget, type DragEnd } from './resolveDragTarget';
 import { SheetContext } from './useBottomSheetContext';
 import { useBottomSheetState } from './useBottomSheetState';
 import { useSheetKeyboard } from './useSheetKeyboard';
+import { StackContext } from '../stack/BottomSheetStack';
+import { useStackLayer } from '../stack/useStackLayer';
 
 type Styles = Partial<
   Record<
@@ -80,12 +83,19 @@ export function BottomSheet<T>(props: BottomSheetProps<T>) {
     snapPoints = ['content'],
     styles,
   } = props;
+  const stack = useContext(StackContext);
+  const store = stack?.store;
   const state = useBottomSheetState(controller);
   const internal = controller[sheetInternals];
   const { progress, animatedHeight, position } = internal.values;
   const insets = useContext(SafeAreaInsetsContext);
   const [parent, setParent] = useState(0);
   const [content, setContent] = useState<number>();
+  // A queued reopen may keep the content view mounted, so only forget its
+  // measurement when React actually detaches that view.
+  const contentRef = useCallback((view: ComponentRef<typeof View> | null) => {
+    if (!view) setContent(undefined);
+  }, []);
   const [motion, setMotion] = useState<SheetMotion>();
   const [openedOnce, setOpenedOnce] = useState(false);
   const mounted =
@@ -109,14 +119,31 @@ export function BottomSheet<T>(props: BottomSheetProps<T>) {
       point === 'content' ? (content ?? 0) : pixels(point, available),
     ),
   );
-  const latest = useRef({ props, heights });
+  const presentation = {
+    visible: backdrop,
+    style: styles?.backdrop,
+    dismiss: dismissOnBackdropPress,
+    moving: dragging || !!motion || state.status !== 'opened',
+  };
+  const config = {
+    ...props,
+    transition: props.transition ?? stack?.transition,
+  };
+  const latest = useRef({ config, heights, presentation });
   useLayoutEffect(() => {
-    latest.current = { props, heights };
+    latest.current = { config, heights, presentation };
+    store?.updateBackdrop(controller, presentation);
   });
   useLayoutEffect(
     () =>
       internal.attach({
-        getConfig: () => latest.current.props,
+        getConfig: () => latest.current.config,
+        enter: (transition) =>
+          store?.enter(controller, transition, latest.current.presentation),
+        exit: () => {
+          store?.exit(controller);
+          setMotion(undefined);
+        },
         getSnapHeights: () => latest.current.heights,
         animate: (next) => {
           if (next.type === 'open') setOpenedOnce(true);
@@ -127,7 +154,7 @@ export function BottomSheet<T>(props: BottomSheetProps<T>) {
           setMotion(next);
         },
       }),
-    [internal],
+    [internal, controller, store],
   );
 
   const index =
@@ -154,12 +181,6 @@ export function BottomSheet<T>(props: BottomSheetProps<T>) {
     const finish = () => {
       if (cancelled) return;
       motion.complete(endHeight);
-      if (
-        closing &&
-        mountBehavior === 'lazy' &&
-        !internal.store.getSnapshot().isOpen
-      )
-        setContent(undefined);
       setMotion((value) => (value === motion ? undefined : value));
     };
     const onFinish = (done?: boolean) => {
@@ -187,16 +208,7 @@ export function BottomSheet<T>(props: BottomSheetProps<T>) {
       cancelAnimation(animatedHeight);
       cancelAnimation(progress);
     };
-  }, [
-    internal,
-    mountBehavior,
-    motion,
-    closing,
-    endHeight,
-    ready,
-    animatedHeight,
-    progress,
-  ]);
+  }, [motion, closing, endHeight, ready, animatedHeight, progress]);
 
   useEffect(() => {
     if (active && !dragging && !motion && target !== state.height)
@@ -221,15 +233,17 @@ export function BottomSheet<T>(props: BottomSheetProps<T>) {
     return () => subscription.remove();
   }, [active, state.isActive, dismissOnBackPress, internal]);
 
+  const { lift, panelStyle, dimStyle, dim, zIndex } = useStackLayer(
+    stack?.entries,
+    controller,
+    offset,
+  );
   useAnimatedReaction(
-    () => parent - animatedHeight.get() - offset.get(),
+    () => parent - lift.get(),
     (y) => {
       position.set(y);
     },
   );
-  const panelStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: -animatedHeight.get() - offset.get() }],
-  }));
   const backdropStyle = useAnimatedStyle(() => ({ opacity: progress.get() }));
 
   function settle(drag: DragEnd) {
@@ -277,14 +291,16 @@ export function BottomSheet<T>(props: BottomSheetProps<T>) {
     <View
       ref={root}
       testID="bottom-sheet-root"
-      style={base.root}
-      pointerEvents={state.isOpen ? 'box-none' : 'none'}
+      style={[base.root, stack && { zIndex }]}
+      pointerEvents={state.isActive ? 'box-none' : 'none'}
       onLayout={(event) => setParent(event.nativeEvent.layout.height)}
-      accessibilityViewIsModal={backdrop && state.isOpen}
-      accessibilityElementsHidden={!state.isOpen}
-      importantForAccessibility={state.isOpen ? 'auto' : 'no-hide-descendants'}
+      accessibilityViewIsModal={!stack && backdrop && state.isActive}
+      accessibilityElementsHidden={!state.isActive}
+      importantForAccessibility={
+        state.isActive ? 'auto' : 'no-hide-descendants'
+      }
     >
-      {state.isOpen && backdrop && (
+      {!stack && state.isOpen && backdrop && (
         <Animated.View
           style={[
             StyleSheet.absoluteFill,
@@ -310,9 +326,10 @@ export function BottomSheet<T>(props: BottomSheetProps<T>) {
               styles?.container,
               {
                 height: limit + overlap,
-                opacity: state.isOpen && target > 0 ? 1 : 0,
+                transformOrigin: 'top center',
               },
               panelStyle,
+              (!state.isOpen || target <= 0) && { opacity: 0 },
             ]}
             pointerEvents={active ? 'auto' : 'none'}
           >
@@ -322,6 +339,7 @@ export function BottomSheet<T>(props: BottomSheetProps<T>) {
                 maxHeight: viewport || undefined,
                 paddingBottom: Math.max(0, (insets?.bottom ?? 0) - overlap),
               }}
+              ref={contentRef}
               testID="bottom-sheet-content"
               onLayout={(event) => {
                 if (!hasContentPoint) return;
@@ -351,6 +369,16 @@ export function BottomSheet<T>(props: BottomSheetProps<T>) {
               )}
               <View style={[base.content, styles?.content]}>{children}</View>
             </View>
+            {dim && (
+              <Animated.View
+                pointerEvents="none"
+                style={[
+                  StyleSheet.absoluteFill,
+                  { backgroundColor: '#000' },
+                  dimStyle,
+                ]}
+              />
+            )}
           </Animated.View>
         </SheetContext.Provider>
       )}

@@ -36,6 +36,8 @@ export type SheetRuntime = {
   getConfig: () => SheetConfig;
   getSnapHeights: () => readonly number[];
   animate: (motion: SheetMotion) => void;
+  enter?: (transition: BottomSheetTransition) => void;
+  exit?: () => void;
 };
 
 function createRequest<T>(options: OpenOptions) {
@@ -81,6 +83,8 @@ export function createSheetController<T = void>(runtime: SheetRuntime) {
     transition = request.options.transition ?? config.transition ?? 'push';
     update({ status: 'opening', isActive: true, currentIndex: index });
     if (id !== motionId) return;
+    runtime.enter?.(transition);
+    if (id !== motionId) return;
     config.onOpen?.();
     if (id !== motionId) return;
     runtime.animate({
@@ -117,6 +121,7 @@ export function createSheetController<T = void>(runtime: SheetRuntime) {
     current = undefined;
     try {
       update({ status: 'closed' });
+      runtime.exit?.();
       runtime.getConfig().onClosed?.(reason);
     } finally {
       request.resolve(value);

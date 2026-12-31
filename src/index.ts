@@ -19,3 +19,13 @@ export { useBottomSheetState } from './sheet/useBottomSheetState';
 export type { SheetState as BottomSheetState } from './sheet/createSheetStore';
 export { BottomSheet, type BottomSheetProps } from './sheet/BottomSheet';
 export { useBottomSheetContext } from './sheet/useBottomSheetContext';
+export {
+  BottomSheetStack,
+  useBottomSheetStack,
+  useBottomSheetStackState,
+  type BottomSheetStackProps,
+} from './stack/BottomSheetStack';
+export type {
+  BottomSheetStackController,
+  BottomSheetStackState,
+} from './stack/createStack';
